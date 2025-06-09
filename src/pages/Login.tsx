@@ -10,7 +10,7 @@ const Login: React.FC = () => {
 
   // Redirect if already authenticated
   if (!loading && user) {
-    return <Navigate to="/profile" replace />;
+    return <Navigate to="/profile\" replace />;
   }
 
   if (loading) {

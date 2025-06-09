@@ -152,7 +152,7 @@ const AuthForm: React.FC<AuthFormProps> = ({ mode, onToggleMode }) => {
         <form onSubmit={handleSubmit} className="space-y-6">
           {mode === 'register' && (
             <div>
-              <label htmlFor="fullName" className="block text-sm font-medium text-neutral-700 mb-1">
+              <label htmlFor="fullName\" className="block text-sm font-medium text-neutral-700 mb-1">
                 Full Name *
               </label>
               <div className="relative">
