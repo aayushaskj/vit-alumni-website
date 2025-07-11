@@ -62,7 +62,7 @@ const Header: React.FC = () => {
                     <User size={16} className="text-white" />
                   </div>
                   <span className="hidden md:block text-neutral-700 font-medium">
-                    {user.profile?.full_name || user.email}
+                    {user.fullName || user.email}
                   </span>
                 </button>
 

@@ -1,15 +1,28 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { User, Session } from '@supabase/supabase-js';
-import { supabase, AlumniProfile, AuthUser } from '../lib/supabase';
+import { hashPassword, verifyPassword, generateToken, verifyToken } from '../utils/auth';
+
+interface User {
+  id: string;
+  email: string;
+  fullName: string;
+  phoneNumber: string;
+  countryCode: string;
+  campus: string;
+}
 
 interface AuthContextType {
-  user: AuthUser | null;
-  session: Session | null;
+  user: User | null;
   loading: boolean;
-  signUp: (email: string, password: string, profileData: Partial<AlumniProfile>) => Promise<{ error: any }>;
+  signUp: (userData: {
+    fullName: string;
+    email: string;
+    phoneNumber: string;
+    countryCode: string;
+    campus: string;
+    password: string;
+  }) => Promise<{ error: any }>;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
-  updateProfile: (profileData: Partial<AlumniProfile>) => Promise<{ error: any }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -23,95 +36,90 @@ export const useAuth = () => {
 };
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      if (session?.user) {
-        loadUserProfile(session.user);
-      } else {
-        setLoading(false);
-      }
-    });
-
-    // Listen for auth changes
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, session) => {
-      setSession(session);
-      if (session?.user) {
-        await loadUserProfile(session.user);
-      } else {
-        setUser(null);
-        setLoading(false);
-      }
-    });
-
-    return () => subscription.unsubscribe();
+    // Check for existing session on app load
+    checkExistingSession();
   }, []);
 
-  const loadUserProfile = async (authUser: User) => {
+  const checkExistingSession = async () => {
     try {
-      const { data: profile, error } = await supabase
-        .from('alumni_profiles')
-        .select('*')
-        .eq('id', authUser.id)
-        .single();
-
-      if (error && error.code !== 'PGRST116') {
-        console.error('Error loading profile:', error);
+      const token = localStorage.getItem('auth_token');
+      if (token && verifyToken(token)) {
+        const userData = localStorage.getItem('user_data');
+        if (userData) {
+          setUser(JSON.parse(userData));
+        }
+      } else {
+        // Clear invalid token
+        localStorage.removeItem('auth_token');
+        localStorage.removeItem('user_data');
       }
-
-      setUser({
-        id: authUser.id,
-        email: authUser.email!,
-        profile: profile || undefined,
-      });
     } catch (error) {
-      console.error('Error loading user profile:', error);
+      console.error('Error checking session:', error);
     } finally {
       setLoading(false);
     }
   };
 
-  const signUp = async (email: string, password: string, profileData: Partial<AlumniProfile>) => {
+  const signUp = async (userData: {
+    fullName: string;
+    email: string;
+    phoneNumber: string;
+    countryCode: string;
+    campus: string;
+    password: string;
+  }) => {
     try {
       setLoading(true);
       
-      // Sign up the user
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email,
-        password,
-      });
-
-      if (authError) {
-        return { error: authError };
+      // Check if user already exists
+      const existingUsers = JSON.parse(localStorage.getItem('users') || '[]');
+      if (existingUsers.find((u: any) => u.email === userData.email)) {
+        return { error: { message: 'User with this email already exists' } };
       }
 
-      if (authData.user) {
-        // Create the profile
-        const { error: profileError } = await supabase
-          .from('alumni_profiles')
-          .insert([
-            {
-              id: authData.user.id,
-              email,
-              ...profileData,
-            },
-          ]);
+      // Hash password
+      const hashedPassword = await hashPassword(userData.password);
+      
+      // Create user object
+      const newUser = {
+        id: crypto.randomUUID(),
+        email: userData.email,
+        fullName: userData.fullName,
+        phoneNumber: userData.phoneNumber,
+        countryCode: userData.countryCode,
+        campus: userData.campus,
+        password: hashedPassword,
+        createdAt: new Date().toISOString(),
+      };
 
-        if (profileError) {
-          return { error: profileError };
-        }
-      }
+      // Save to localStorage
+      existingUsers.push(newUser);
+      localStorage.setItem('users', JSON.stringify(existingUsers));
+
+      // Generate session token
+      const token = generateToken(newUser.id);
+      localStorage.setItem('auth_token', token);
+      
+      // Set user data (without password)
+      const userWithoutPassword = {
+        id: newUser.id,
+        email: newUser.email,
+        fullName: newUser.fullName,
+        phoneNumber: newUser.phoneNumber,
+        countryCode: newUser.countryCode,
+        campus: newUser.campus,
+      };
+      
+      localStorage.setItem('user_data', JSON.stringify(userWithoutPassword));
+      setUser(userWithoutPassword);
 
       return { error: null };
     } catch (error) {
-      return { error };
+      return { error: { message: 'Failed to create account. Please try again.' } };
     } finally {
       setLoading(false);
     }
@@ -120,13 +128,41 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signIn = async (email: string, password: string) => {
     try {
       setLoading(true);
-      const { error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-      return { error };
+      
+      // Get users from localStorage
+      const existingUsers = JSON.parse(localStorage.getItem('users') || '[]');
+      const user = existingUsers.find((u: any) => u.email === email);
+      
+      if (!user) {
+        return { error: { message: 'Invalid email or password' } };
+      }
+
+      // Verify password
+      const isValidPassword = await verifyPassword(password, user.password);
+      if (!isValidPassword) {
+        return { error: { message: 'Invalid email or password' } };
+      }
+
+      // Generate session token
+      const token = generateToken(user.id);
+      localStorage.setItem('auth_token', token);
+      
+      // Set user data (without password)
+      const userWithoutPassword = {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        phoneNumber: user.phoneNumber,
+        countryCode: user.countryCode,
+        campus: user.campus,
+      };
+      
+      localStorage.setItem('user_data', JSON.stringify(userWithoutPassword));
+      setUser(userWithoutPassword);
+
+      return { error: null };
     } catch (error) {
-      return { error };
+      return { error: { message: 'Failed to sign in. Please try again.' } };
     } finally {
       setLoading(false);
     }
@@ -134,43 +170,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signOut = async () => {
     setLoading(true);
-    await supabase.auth.signOut();
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('user_data');
     setUser(null);
-    setSession(null);
     setLoading(false);
-  };
-
-  const updateProfile = async (profileData: Partial<AlumniProfile>) => {
-    if (!user) {
-      return { error: new Error('No user logged in') };
-    }
-
-    try {
-      const { error } = await supabase
-        .from('alumni_profiles')
-        .update(profileData)
-        .eq('id', user.id);
-
-      if (error) {
-        return { error };
-      }
-
-      // Reload user profile
-      await loadUserProfile({ id: user.id, email: user.email } as User);
-      return { error: null };
-    } catch (error) {
-      return { error };
-    }
   };
 
   const value = {
     user,
-    session,
     loading,
     signUp,
     signIn,
     signOut,
-    updateProfile,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

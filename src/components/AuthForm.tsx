@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Eye, EyeOff, User, Mail, Phone, GraduationCap, AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { validateEmail, validatePhone, validatePassword } from '../utils/validation';
+import { validateEmail, validatePhone, validatePassword, validateName } from '../utils/validation';
 
 interface AuthFormProps {
   mode: 'login' | 'register';
@@ -57,8 +57,8 @@ const AuthForm: React.FC<AuthFormProps> = ({ mode, onToggleMode }) => {
     if (mode === 'register') {
       if (!formData.fullName.trim()) {
         newErrors.fullName = 'Full name is required';
-      } else if (formData.fullName.trim().length < 2) {
-        newErrors.fullName = 'Full name must be at least 2 characters';
+      } else if (!validateName(formData.fullName)) {
+        newErrors.fullName = 'Full name must be between 2-50 characters';
       }
 
       if (!formData.campus) {
@@ -106,11 +106,13 @@ const AuthForm: React.FC<AuthFormProps> = ({ mode, onToggleMode }) => {
           setErrors({ submit: error.message });
         }
       } else {
-        const { error } = await signUp(formData.email, formData.password, {
-          full_name: formData.fullName,
-          phone_number: formData.phoneNumber,
-          country_code: formData.countryCode,
+        const { error } = await signUp({
+          fullName: formData.fullName,
+          email: formData.email,
+          phoneNumber: formData.phoneNumber,
+          countryCode: formData.countryCode,
           campus: formData.campus as any,
+          password: formData.password,
         });
         
         if (error) {
