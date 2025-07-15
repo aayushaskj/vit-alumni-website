@@ -2,57 +2,143 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { 
   User, Briefcase, MapPin, GraduationCap, Calendar, Mail, 
-  Phone, Linkedin, FileText, Edit, Camera 
+  Phone, Linkedin, FileText, Edit, Camera, Plus, X, AlertCircle 
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 
 const Profile: React.FC = () => {
+  const { user, updateUserProfile } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
 
-  // Mock user data
-  const user = {
-    name: 'Aditya Sharma',
-    email: 'aditya.sharma@gmail.com',
-    phone: '+91 98765 43210',
-    location: 'Bangalore, India',
-    graduation: '2015',
-    degree: 'B.Tech, Computer Science & Engineering',
-    company: 'Google',
-    position: 'Senior Software Engineer',
-    linkedin: 'linkedin.com/in/adityasharma',
-    bio: 'Passionate software engineer with expertise in AI/ML and distributed systems. VIT alumnus with 8+ years of industry experience building scalable products.',
-    skills: ['Machine Learning', 'Python', 'Java', 'Cloud Architecture', 'System Design'],
-    experiences: [
-      {
-        id: 1,
-        company: 'Google',
-        role: 'Senior Software Engineer',
-        duration: '2019 - Present',
-        description: 'Working on Google Cloud Platform services, specifically focusing on machine learning infrastructure.'
-      },
-      {
-        id: 2,
-        company: 'Microsoft',
-        role: 'Software Engineer',
-        duration: '2015 - 2019',
-        description: 'Worked on Azure cognitive services and contributed to the development of speech recognition APIs.'
-      }
-    ],
-    education: [
-      {
-        id: 1,
-        institution: 'VIT University',
-        degree: 'B.Tech, Computer Science & Engineering',
-        duration: '2011 - 2015',
-        grade: 'CGPA: 9.2/10'
-      }
-    ],
-    achievements: [
-      'Google Cloud Certified Professional Data Engineer',
-      'Microsoft Certified Azure Developer',
-      'Published 2 papers in international conferences on ML applications',
-      'Open source contributor to TensorFlow'
-    ]
+  // Form state
+  const [formData, setFormData] = useState({
+    fullName: user?.fullName || '',
+    photo: user?.photo || '',
+    city: user?.city || '',
+    classOf: user?.classOf || '',
+    phoneNumber: user?.phoneNumber || '',
+    linkedin: user?.linkedin || '',
+    aboutMe: user?.aboutMe || '',
+    skills: user?.skills?.join(', ') || '',
+    resume: user?.resume || '',
+    workExperience: user?.workExperience || [{ company: '', yearsWorked: '', aboutWork: '' }],
+    education: user?.education || [{ college: '', degree: '', startYear: '', endYear: '' }],
+  });
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
   };
+
+  const handleWorkExperienceChange = (index: number, field: string, value: string) => {
+    const updated = [...formData.workExperience];
+    updated[index] = { ...updated[index], [field]: value };
+    setFormData(prev => ({ ...prev, workExperience: updated }));
+  };
+
+  const handleEducationChange = (index: number, field: string, value: string) => {
+    const updated = [...formData.education];
+    updated[index] = { ...updated[index], [field]: value };
+    setFormData(prev => ({ ...prev, education: updated }));
+  };
+
+  const addWorkExperience = () => {
+    setFormData(prev => ({
+      ...prev,
+      workExperience: [...prev.workExperience, { company: '', yearsWorked: '', aboutWork: '' }]
+    }));
+  };
+
+  const removeWorkExperience = (index: number) => {
+    setFormData(prev => ({
+      ...prev,
+      workExperience: prev.workExperience.filter((_, i) => i !== index)
+    }));
+  };
+
+  const addEducation = () => {
+    setFormData(prev => ({
+      ...prev,
+      education: [...prev.education, { college: '', degree: '', startYear: '', endYear: '' }]
+    }));
+  };
+
+  const removeEducation = (index: number) => {
+    setFormData(prev => ({
+      ...prev,
+      education: prev.education.filter((_, i) => i !== index)
+    }));
+  };
+
+  const handleSave = async () => {
+    setLoading(true);
+    setError('');
+    setSuccess('');
+
+    try {
+      const profileData = {
+        fullName: formData.fullName,
+        photo: formData.photo,
+        city: formData.city,
+        classOf: formData.classOf ? parseInt(formData.classOf) : null,
+        phoneNumber: formData.phoneNumber,
+        linkedin: formData.linkedin,
+        aboutMe: formData.aboutMe,
+        skills: formData.skills.split(',').map(skill => skill.trim()).filter(skill => skill),
+        resume: formData.resume,
+        workExperience: formData.workExperience.filter(exp => exp.company || exp.yearsWorked || exp.aboutWork),
+        education: formData.education.filter(edu => edu.college || edu.degree),
+        profileCompleted: true,
+      };
+
+      const { error } = await updateUserProfile(profileData);
+      
+      if (error) {
+        setError(error.message);
+      } else {
+        setSuccess('Profile updated successfully!');
+        setIsEditing(false);
+        setTimeout(() => setSuccess(''), 3000);
+      }
+    } catch (err) {
+      setError('An unexpected error occurred. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCancel = () => {
+    // Reset form data to current user data
+    setFormData({
+      fullName: user?.fullName || '',
+      photo: user?.photo || '',
+      city: user?.city || '',
+      classOf: user?.classOf || '',
+      phoneNumber: user?.phoneNumber || '',
+      linkedin: user?.linkedin || '',
+      aboutMe: user?.aboutMe || '',
+      skills: user?.skills?.join(', ') || '',
+      resume: user?.resume || '',
+      workExperience: user?.workExperience || [{ company: '', yearsWorked: '', aboutWork: '' }],
+      education: user?.education || [{ college: '', degree: '', startYear: '', endYear: '' }],
+    });
+    setIsEditing(false);
+    setError('');
+    setSuccess('');
+  };
+
+  if (!user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <h2 className="text-2xl font-bold mb-4">Please log in to view your profile</h2>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -67,6 +153,21 @@ const Profile: React.FC = () => {
 
       <section className="py-12 bg-white">
         <div className="container-custom">
+          {/* Success/Error Messages */}
+          {success && (
+            <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-md flex items-start">
+              <div className="text-green-600 mr-2">✓</div>
+              <span className="text-green-700">{success}</span>
+            </div>
+          )}
+          
+          {error && (
+            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-md flex items-start">
+              <AlertCircle size={20} className="text-red-500 mr-2 mt-0.5 flex-shrink-0" />
+              <span className="text-red-700">{error}</span>
+            </div>
+          )}
+
           <div className="bg-white rounded-lg shadow-sm overflow-hidden">
             {/* Profile Header */}
             <div className="relative">
@@ -76,36 +177,51 @@ const Profile: React.FC = () => {
                   alt="Profile Cover" 
                   className="w-full h-full object-cover"
                 />
-                {isEditing && (
-                  <button className="absolute top-4 right-4 bg-white p-2 rounded-full shadow">
-                    <Camera size={20} className="text-neutral-700" />
-                  </button>
-                )}
               </div>
               <div className="absolute -bottom-16 left-6 md:left-10">
                 <div className="relative">
                   <div className="w-32 h-32 rounded-full border-4 border-white overflow-hidden bg-neutral-200">
-                    <img 
-                      src="https://randomuser.me/api/portraits/men/32.jpg" 
-                      alt="Profile" 
-                      className="w-full h-full object-cover"
-                    />
+                    {user.photo ? (
+                      <img 
+                        src={user.photo} 
+                        alt="Profile" 
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center bg-primary-100">
+                        <User size={48} className="text-primary-600" />
+                      </div>
+                    )}
                   </div>
-                  {isEditing && (
-                    <button className="absolute bottom-2 right-2 bg-white p-2 rounded-full shadow">
-                      <Camera size={16} className="text-neutral-700" />
-                    </button>
-                  )}
                 </div>
               </div>
               <div className="absolute top-4 right-4">
-                <button 
-                  className="btn bg-white text-primary-600 hover:bg-neutral-100"
-                  onClick={() => setIsEditing(!isEditing)}
-                >
-                  {isEditing ? 'Save Profile' : 'Edit Profile'}
-                  {!isEditing && <Edit size={16} className="ml-2" />}
-                </button>
+                {!isEditing ? (
+                  <button 
+                    className="btn bg-white text-primary-600 hover:bg-neutral-100"
+                    onClick={() => setIsEditing(true)}
+                  >
+                    Edit Profile
+                    <Edit size={16} className="ml-2" />
+                  </button>
+                ) : (
+                  <div className="flex gap-2">
+                    <button 
+                      className="btn bg-white text-neutral-600 hover:bg-neutral-100"
+                      onClick={handleCancel}
+                      disabled={loading}
+                    >
+                      Cancel
+                    </button>
+                    <button 
+                      className="btn btn-primary"
+                      onClick={handleSave}
+                      disabled={loading}
+                    >
+                      {loading ? 'Saving...' : 'Save Profile'}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -116,231 +232,346 @@ const Profile: React.FC = () => {
                   {isEditing ? (
                     <input 
                       type="text" 
-                      defaultValue={user.name}
+                      name="fullName"
+                      value={formData.fullName}
+                      onChange={handleInputChange}
                       className="text-3xl font-bold mb-1 border-b border-neutral-300 focus:border-primary-500 focus:outline-none bg-transparent"
+                      placeholder="Full Name"
                     />
                   ) : (
-                    <h2 className="text-3xl font-bold mb-1">{user.name}</h2>
+                    <h2 className="text-3xl font-bold mb-1">{user.fullName}</h2>
                   )}
                   
                   <div className="flex flex-wrap items-center gap-y-2 gap-x-4 text-neutral-600">
-                    <div className="flex items-center gap-1">
-                      <Briefcase size={16} />
-                      {isEditing ? (
-                        <input 
-                          type="text" 
-                          defaultValue={`${user.position} at ${user.company}`}
-                          className="text-sm border-b border-neutral-300 focus:border-primary-500 focus:outline-none bg-transparent w-64"
-                        />
-                      ) : (
-                        <span>{user.position} at {user.company}</span>
-                      )}
-                    </div>
                     <div className="flex items-center gap-1">
                       <MapPin size={16} />
                       {isEditing ? (
                         <input 
                           type="text" 
-                          defaultValue={user.location}
+                          name="city"
+                          value={formData.city}
+                          onChange={handleInputChange}
                           className="text-sm border-b border-neutral-300 focus:border-primary-500 focus:outline-none bg-transparent w-40"
+                          placeholder="City"
                         />
                       ) : (
-                        <span>{user.location}</span>
+                        <span>{user.city || 'City not specified'}</span>
                       )}
                     </div>
                     <div className="flex items-center gap-1">
                       <GraduationCap size={16} />
-                      <span>VIT Class of {user.graduation}</span>
+                      {isEditing ? (
+                        <input 
+                          type="number" 
+                          name="classOf"
+                          value={formData.classOf}
+                          onChange={handleInputChange}
+                          className="text-sm border-b border-neutral-300 focus:border-primary-500 focus:outline-none bg-transparent w-20"
+                          placeholder="Year"
+                        />
+                      ) : (
+                        <span>VIT Class of {user.classOf || 'N/A'}</span>
+                      )}
                     </div>
                   </div>
                 </div>
-                
-                {!isEditing && (
-                  <div className="flex gap-2">
-                    <button className="btn btn-primary">Connect with Alumni</button>
-                    <button className="btn btn-outline">Share Profile</button>
-                  </div>
-                )}
               </div>
 
               <hr className="my-6 border-neutral-200" />
 
-              {/* Contact Information */}
+              {/* Main Content */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                 <div className="md:col-span-2">
-                  <h3 className="text-xl font-semibold mb-4">About Me</h3>
-                  {isEditing ? (
-                    <textarea
-                      defaultValue={user.bio}
-                      rows={4}
-                      className="w-full p-3 border border-neutral-300 rounded-md focus:border-primary-500 focus:outline-none bg-neutral-50"
-                    />
-                  ) : (
-                    <p className="text-neutral-700 mb-6">{user.bio}</p>
+                  {/* Photo URL */}
+                  {isEditing && (
+                    <div className="mb-6">
+                      <h4 className="font-semibold mb-2">Profile Photo URL</h4>
+                      <input
+                        type="url"
+                        name="photo"
+                        value={formData.photo}
+                        onChange={handleInputChange}
+                        className="w-full p-3 border border-neutral-300 rounded-md focus:border-primary-500 focus:outline-none"
+                        placeholder="Enter photo URL"
+                      />
+                    </div>
                   )}
 
-                  <h4 className="font-semibold mb-2">Skills</h4>
-                  <div className="flex flex-wrap gap-2 mb-6">
-                    {user.skills.map((skill, index) => (
-                      <span 
-                        key={index} 
-                        className="px-3 py-1 bg-neutral-100 text-neutral-700 text-sm rounded-full"
-                      >
-                        {skill}
-                      </span>
-                    ))}
-                    {isEditing && (
-                      <button className="px-3 py-1 bg-primary-50 text-primary-600 text-sm rounded-full">
-                        + Add Skill
-                      </button>
+                  {/* About Me */}
+                  <div className="mb-6">
+                    <h3 className="text-xl font-semibold mb-4">About Me</h3>
+                    {isEditing ? (
+                      <textarea
+                        name="aboutMe"
+                        value={formData.aboutMe}
+                        onChange={handleInputChange}
+                        rows={4}
+                        className="w-full p-3 border border-neutral-300 rounded-md focus:border-primary-500 focus:outline-none"
+                        placeholder="Tell us about yourself..."
+                      />
+                    ) : (
+                      <p className="text-neutral-700">{user.aboutMe || 'No description provided.'}</p>
                     )}
                   </div>
 
-                  <div className="space-y-6">
-                    <div>
-                      <div className="flex justify-between items-center mb-4">
-                        <h3 className="text-xl font-semibold">Work Experience</h3>
-                        {isEditing && (
-                          <button className="text-sm text-primary-600 font-medium">+ Add Experience</button>
+                  {/* Skills */}
+                  <div className="mb-6">
+                    <h4 className="font-semibold mb-2">Skills</h4>
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        name="skills"
+                        value={formData.skills}
+                        onChange={handleInputChange}
+                        className="w-full p-3 border border-neutral-300 rounded-md focus:border-primary-500 focus:outline-none"
+                        placeholder="Enter skills separated by commas"
+                      />
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {user.skills && user.skills.length > 0 ? (
+                          user.skills.map((skill, index) => (
+                            <span 
+                              key={index} 
+                              className="px-3 py-1 bg-neutral-100 text-neutral-700 text-sm rounded-full"
+                            >
+                              {skill}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-neutral-500">No skills added</span>
                         )}
                       </div>
-                      <div className="space-y-4">
-                        {user.experiences.map((exp) => (
-                          <div key={exp.id} className={`p-4 rounded-md ${isEditing ? 'border border-neutral-200' : ''}`}>
-                            <div className="flex justify-between">
-                              <h4 className="font-semibold">{exp.role}</h4>
-                              {isEditing && (
-                                <button className="text-neutral-500">
-                                  <Edit size={16} />
-                                </button>
-                              )}
-                            </div>
-                            <p className="text-neutral-600">{exp.company}</p>
-                            <p className="text-neutral-500 text-sm">{exp.duration}</p>
-                            <p className="text-neutral-700 mt-2">{exp.description}</p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
+                    )}
+                  </div>
 
-                    <div>
-                      <div className="flex justify-between items-center mb-4">
-                        <h3 className="text-xl font-semibold">Education</h3>
-                        {isEditing && (
-                          <button className="text-sm text-primary-600 font-medium">+ Add Education</button>
-                        )}
-                      </div>
-                      <div className="space-y-4">
-                        {user.education.map((edu) => (
-                          <div key={edu.id} className={`p-4 rounded-md ${isEditing ? 'border border-neutral-200' : ''}`}>
-                            <div className="flex justify-between">
-                              <h4 className="font-semibold">{edu.institution}</h4>
-                              {isEditing && (
-                                <button className="text-neutral-500">
-                                  <Edit size={16} />
-                                </button>
-                              )}
-                            </div>
-                            <p className="text-neutral-600">{edu.degree}</p>
-                            <p className="text-neutral-500 text-sm">{edu.duration}</p>
-                            <p className="text-neutral-700 mt-2">{edu.grade}</p>
-                          </div>
-                        ))}
-                      </div>
+                  {/* Work Experience */}
+                  <div className="mb-6">
+                    <div className="flex justify-between items-center mb-4">
+                      <h3 className="text-xl font-semibold">Work Experience</h3>
+                      {isEditing && (
+                        <button 
+                          onClick={addWorkExperience}
+                          className="text-sm text-primary-600 font-medium flex items-center"
+                        >
+                          <Plus size={16} className="mr-1" />
+                          Add Experience
+                        </button>
+                      )}
                     </div>
-
-                    <div>
-                      <div className="flex justify-between items-center mb-4">
-                        <h3 className="text-xl font-semibold">Achievements & Certifications</h3>
-                        {isEditing && (
-                          <button className="text-sm text-primary-600 font-medium">+ Add Achievement</button>
-                        )}
-                      </div>
-                      <ul className="list-disc pl-5 space-y-2">
-                        {user.achievements.map((achievement, index) => (
-                          <li key={index} className="text-neutral-700">
-                            {isEditing ? (
-                              <div className="flex items-center gap-2">
-                                <input 
-                                  type="text" 
-                                  defaultValue={achievement}
-                                  className="w-full border-b border-neutral-300 focus:border-primary-500 focus:outline-none bg-transparent"
-                                />
-                                <button className="text-neutral-500">
-                                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                    <path d="M18 6L6 18M6 6l12 12"/>
-                                  </svg>
-                                </button>
+                    <div className="space-y-4">
+                      {formData.workExperience.map((exp, index) => (
+                        <div key={index} className={`p-4 rounded-md ${isEditing ? 'border border-neutral-200' : ''}`}>
+                          {isEditing ? (
+                            <div className="space-y-3">
+                              <div className="flex justify-between items-start">
+                                <div className="flex-1 space-y-3">
+                                  <input
+                                    type="text"
+                                    value={exp.company}
+                                    onChange={(e) => handleWorkExperienceChange(index, 'company', e.target.value)}
+                                    className="w-full p-2 border border-neutral-300 rounded-md focus:border-primary-500 focus:outline-none"
+                                    placeholder="Company Name"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={exp.yearsWorked}
+                                    onChange={(e) => handleWorkExperienceChange(index, 'yearsWorked', e.target.value)}
+                                    className="w-full p-2 border border-neutral-300 rounded-md focus:border-primary-500 focus:outline-none"
+                                    placeholder="Years Worked (e.g., 2020-2023)"
+                                  />
+                                  <textarea
+                                    value={exp.aboutWork}
+                                    onChange={(e) => handleWorkExperienceChange(index, 'aboutWork', e.target.value)}
+                                    className="w-full p-2 border border-neutral-300 rounded-md focus:border-primary-500 focus:outline-none"
+                                    rows={3}
+                                    placeholder="About the work..."
+                                  />
+                                </div>
+                                {formData.workExperience.length > 1 && (
+                                  <button
+                                    onClick={() => removeWorkExperience(index)}
+                                    className="ml-2 text-red-500 hover:text-red-700"
+                                  >
+                                    <X size={20} />
+                                  </button>
+                                )}
                               </div>
-                            ) : (
-                              achievement
-                            )}
-                          </li>
-                        ))}
-                      </ul>
+                            </div>
+                          ) : (
+                            exp.company && (
+                              <div>
+                                <h4 className="font-semibold">{exp.company}</h4>
+                                <p className="text-neutral-500 text-sm">{exp.yearsWorked}</p>
+                                <p className="text-neutral-700 mt-2">{exp.aboutWork}</p>
+                              </div>
+                            )
+                          )}
+                        </div>
+                      ))}
+                      {!isEditing && (!user.workExperience || user.workExperience.length === 0) && (
+                        <p className="text-neutral-500">No work experience added</p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Education */}
+                  <div className="mb-6">
+                    <div className="flex justify-between items-center mb-4">
+                      <h3 className="text-xl font-semibold">Education</h3>
+                      {isEditing && (
+                        <button 
+                          onClick={addEducation}
+                          className="text-sm text-primary-600 font-medium flex items-center"
+                        >
+                          <Plus size={16} className="mr-1" />
+                          Add Education
+                        </button>
+                      )}
+                    </div>
+                    <div className="space-y-4">
+                      {formData.education.map((edu, index) => (
+                        <div key={index} className={`p-4 rounded-md ${isEditing ? 'border border-neutral-200' : ''}`}>
+                          {isEditing ? (
+                            <div className="space-y-3">
+                              <div className="flex justify-between items-start">
+                                <div className="flex-1 space-y-3">
+                                  <input
+                                    type="text"
+                                    value={edu.college}
+                                    onChange={(e) => handleEducationChange(index, 'college', e.target.value)}
+                                    className="w-full p-2 border border-neutral-300 rounded-md focus:border-primary-500 focus:outline-none"
+                                    placeholder="College/University"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={edu.degree}
+                                    onChange={(e) => handleEducationChange(index, 'degree', e.target.value)}
+                                    className="w-full p-2 border border-neutral-300 rounded-md focus:border-primary-500 focus:outline-none"
+                                    placeholder="Degree"
+                                  />
+                                  <div className="grid grid-cols-2 gap-3">
+                                    <input
+                                      type="number"
+                                      value={edu.startYear}
+                                      onChange={(e) => handleEducationChange(index, 'startYear', e.target.value)}
+                                      className="w-full p-2 border border-neutral-300 rounded-md focus:border-primary-500 focus:outline-none"
+                                      placeholder="Start Year"
+                                    />
+                                    <input
+                                      type="number"
+                                      value={edu.endYear}
+                                      onChange={(e) => handleEducationChange(index, 'endYear', e.target.value)}
+                                      className="w-full p-2 border border-neutral-300 rounded-md focus:border-primary-500 focus:outline-none"
+                                      placeholder="End Year"
+                                    />
+                                  </div>
+                                </div>
+                                {formData.education.length > 1 && (
+                                  <button
+                                    onClick={() => removeEducation(index)}
+                                    className="ml-2 text-red-500 hover:text-red-700"
+                                  >
+                                    <X size={20} />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          ) : (
+                            edu.college && (
+                              <div>
+                                <h4 className="font-semibold">{edu.college}</h4>
+                                <p className="text-neutral-600">{edu.degree}</p>
+                                <p className="text-neutral-500 text-sm">
+                                  {edu.startYear} - {edu.endYear}
+                                </p>
+                              </div>
+                            )
+                          )}
+                        </div>
+                      ))}
+                      {!isEditing && (!user.education || user.education.length === 0) && (
+                        <p className="text-neutral-500">No education information added</p>
+                      )}
                     </div>
                   </div>
                 </div>
 
+                {/* Sidebar */}
                 <div>
                   <div className={`bg-neutral-50 rounded-lg p-5 ${isEditing ? 'border border-neutral-200' : ''}`}>
                     <h3 className="text-lg font-semibold mb-4">Contact Information</h3>
                     <div className="space-y-4">
                       <div className="flex items-center gap-3">
                         <Mail size={18} className="text-neutral-500" />
-                        {isEditing ? (
-                          <input 
-                            type="email" 
-                            defaultValue={user.email}
-                            className="w-full border-b border-neutral-300 focus:border-primary-500 focus:outline-none bg-transparent"
-                          />
-                        ) : (
-                          <a href={`mailto:${user.email}`} className="text-neutral-800 hover:text-primary-600">
-                            {user.email}
-                          </a>
-                        )}
+                        <span className="text-neutral-800">{user.email}</span>
                       </div>
                       <div className="flex items-center gap-3">
                         <Phone size={18} className="text-neutral-500" />
                         {isEditing ? (
                           <input 
                             type="tel" 
-                            defaultValue={user.phone}
+                            name="phoneNumber"
+                            value={formData.phoneNumber}
+                            onChange={handleInputChange}
                             className="w-full border-b border-neutral-300 focus:border-primary-500 focus:outline-none bg-transparent"
+                            placeholder="Phone Number"
                           />
                         ) : (
-                          <a href={`tel:${user.phone}`} className="text-neutral-800 hover:text-primary-600">
-                            {user.phone}
-                          </a>
+                          <span className="text-neutral-800">{user.phoneNumber || 'Not provided'}</span>
                         )}
                       </div>
                       <div className="flex items-center gap-3">
                         <Linkedin size={18} className="text-neutral-500" />
                         {isEditing ? (
                           <input 
-                            type="text" 
-                            defaultValue={user.linkedin}
+                            type="url" 
+                            name="linkedin"
+                            value={formData.linkedin}
+                            onChange={handleInputChange}
                             className="w-full border-b border-neutral-300 focus:border-primary-500 focus:outline-none bg-transparent"
+                            placeholder="LinkedIn URL"
                           />
                         ) : (
-                          <a href={`https://${user.linkedin}`} target="_blank" rel="noopener noreferrer" className="text-neutral-800 hover:text-primary-600">
-                            {user.linkedin}
-                          </a>
+                          user.linkedin ? (
+                            <a href={user.linkedin} target="_blank" rel="noopener noreferrer" className="text-neutral-800 hover:text-primary-600">
+                              LinkedIn Profile
+                            </a>
+                          ) : (
+                            <span className="text-neutral-500">Not provided</span>
+                          )
                         )}
                       </div>
                     </div>
 
-                    {!isEditing && (
-                      <>
-                        <hr className="my-4 border-neutral-200" />
-                        <div className="space-y-4">
-                          <button className="btn btn-outline w-full flex items-center justify-center">
+                    {/* Resume */}
+                    <hr className="my-4 border-neutral-200" />
+                    <div>
+                      <h4 className="font-semibold mb-2">Resume</h4>
+                      {isEditing ? (
+                        <input
+                          type="url"
+                          name="resume"
+                          value={formData.resume}
+                          onChange={handleInputChange}
+                          className="w-full p-2 border border-neutral-300 rounded-md focus:border-primary-500 focus:outline-none"
+                          placeholder="Resume URL"
+                        />
+                      ) : (
+                        user.resume ? (
+                          <a 
+                            href={user.resume} 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            className="btn btn-outline w-full flex items-center justify-center"
+                          >
                             <FileText size={16} className="mr-2" />
-                            Download Resume
-                          </button>
-                        </div>
-                      </>
-                    )}
+                            View Resume
+                          </a>
+                        ) : (
+                          <span className="text-neutral-500">No resume uploaded</span>
+                        )
+                      )}
+                    </div>
                   </div>
 
                   {!isEditing && (
@@ -358,36 +589,6 @@ const Profile: React.FC = () => {
                         Find Connections
                       </button>
                     </motion.div>
-                  )}
-
-                  {isEditing && (
-                    <div className="mt-6 bg-neutral-50 rounded-lg p-5 border border-neutral-200">
-                      <h3 className="text-lg font-semibold mb-3">Privacy Settings</h3>
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                          <label className="text-neutral-700">Profile visibility</label>
-                          <select className="bg-white border border-neutral-300 rounded-md text-sm px-2 py-1">
-                            <option>All alumni</option>
-                            <option>My connections</option>
-                            <option>Only me</option>
-                          </select>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <label className="text-neutral-700">Contact info visibility</label>
-                          <select className="bg-white border border-neutral-300 rounded-md text-sm px-2 py-1">
-                            <option>All alumni</option>
-                            <option>My connections</option>
-                            <option>Only me</option>
-                          </select>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <input type="checkbox" id="notifications" className="rounded text-primary-600" />
-                          <label htmlFor="notifications" className="text-neutral-700 text-sm">
-                            Receive email notifications about alumni events
-                          </label>
-                        </div>
-                      </div>
-                    </div>
                   )}
                 </div>
               </div>

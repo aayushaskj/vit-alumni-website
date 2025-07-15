@@ -7,7 +7,7 @@ import {
   onAuthStateChanged,
   updateProfile
 } from 'firebase/auth';
-import { doc, setDoc, getDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 
 interface UserProfile {
@@ -17,6 +17,25 @@ interface UserProfile {
   phoneNumber: string;
   countryCode: string;
   campus: string;
+  photo?: string;
+  city?: string;
+  classOf?: number;
+  linkedin?: string;
+  aboutMe?: string;
+  skills?: string[];
+  resume?: string;
+  workExperience?: Array<{
+    company: string;
+    yearsWorked: string;
+    aboutWork: string;
+  }>;
+  education?: Array<{
+    college: string;
+    degree: string;
+    startYear: number;
+    endYear: number;
+  }>;
+  profileCompleted?: boolean;
 }
 
 interface AuthContextType {
@@ -32,6 +51,7 @@ interface AuthContextType {
   }) => Promise<{ error: any }>;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
+  updateUserProfile: (profileData: Partial<UserProfile>) => Promise<{ error: any }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -62,6 +82,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             phoneNumber: userData.phoneNumber || '',
             countryCode: userData.countryCode || '+91',
             campus: userData.campus || '',
+            photo: userData.photo || '',
+            city: userData.city || '',
+            classOf: userData.classOf || null,
+            linkedin: userData.linkedin || '',
+            aboutMe: userData.aboutMe || '',
+            skills: userData.skills || [],
+            resume: userData.resume || '',
+            workExperience: userData.workExperience || [],
+            education: userData.education || [],
+            profileCompleted: userData.profileCompleted || false,
           });
         } else {
           // Fallback to Firebase user data
@@ -72,6 +102,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             phoneNumber: '',
             countryCode: '+91',
             campus: '',
+            photo: '',
+            city: '',
+            classOf: null,
+            linkedin: '',
+            aboutMe: '',
+            skills: [],
+            resume: '',
+            workExperience: [],
+            education: [],
+            profileCompleted: false,
           });
         }
       } else {
@@ -115,6 +155,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         campus: userData.campus,
         createdAt: new Date().toISOString(),
         isVerified: false,
+        profileCompleted: false,
+        skills: [],
+        workExperience: [],
+        education: [],
       });
 
       return { error: null };
@@ -155,6 +199,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const updateUserProfile = async (profileData: Partial<UserProfile>) => {
+    try {
+      if (!user) {
+        return { error: { message: 'You must be logged in to update your profile.' } };
+      }
+
+      // Update Firestore document
+      await updateDoc(doc(db, 'users', user.id), {
+        ...profileData,
+        updatedAt: new Date().toISOString(),
+      });
+
+      // Update local user state
+      setUser(prev => prev ? { ...prev, ...profileData } : null);
+
+      return { error: null };
+    } catch (error: any) {
+      console.error('Profile update error:', error);
+      return { 
+        error: { 
+          message: error.message || 'Failed to update profile. Please try again.' 
+        } 
+      };
+    }
+  };
+
   const signOut = async () => {
     try {
       setLoading(true);
@@ -178,6 +248,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     signUp,
     signIn,
     signOut,
+    updateUserProfile,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
