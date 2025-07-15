@@ -12,8 +12,9 @@ const Header: React.FC = () => {
   const navigate = useNavigate();
 
   const handleSignOut = async () => {
+    setIsProfileMenuOpen(false);
     await signOut();
-    navigate('/');
+    // Navigation will happen after page reload in signOut function
   };
 
   const navigationItems = [

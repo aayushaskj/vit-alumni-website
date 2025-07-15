@@ -159,8 +159,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       setLoading(true);
       await firebaseSignOut(auth);
+      // Clear user state immediately
+      setUser(null);
+      // Show success message and reload
+      alert("You've been logged out!");
+      window.location.reload();
     } catch (error) {
       console.error('Sign out error:', error);
+      alert("Logout failed: " + (error as Error).message);
     } finally {
       setLoading(false);
     }
