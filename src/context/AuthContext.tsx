@@ -1,7 +1,16 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { hashPassword, verifyPassword, generateToken, verifyToken } from '../utils/auth';
+import { 
+  User,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut as firebaseSignOut,
+  onAuthStateChanged,
+  updateProfile
+} from 'firebase/auth';
+import { doc, setDoc, getDoc } from 'firebase/firestore';
+import { auth, db } from '../lib/firebase';
 
-interface User {
+interface UserProfile {
   id: string;
   email: string;
   fullName: string;
@@ -11,7 +20,7 @@ interface User {
 }
 
 interface AuthContextType {
-  user: User | null;
+  user: UserProfile | null;
   loading: boolean;
   signUp: (userData: {
     fullName: string;
@@ -36,33 +45,43 @@ export const useAuth = () => {
 };
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Check for existing session on app load
-    checkExistingSession();
-  }, []);
-
-  const checkExistingSession = async () => {
-    try {
-      const token = localStorage.getItem('auth_token');
-      if (token && verifyToken(token)) {
-        const userData = localStorage.getItem('user_data');
-        if (userData) {
-          setUser(JSON.parse(userData));
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (firebaseUser) {
+        // Get additional user data from Firestore
+        const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
+        if (userDoc.exists()) {
+          const userData = userDoc.data();
+          setUser({
+            id: firebaseUser.uid,
+            email: firebaseUser.email!,
+            fullName: userData.fullName || firebaseUser.displayName || '',
+            phoneNumber: userData.phoneNumber || '',
+            countryCode: userData.countryCode || '+91',
+            campus: userData.campus || '',
+          });
+        } else {
+          // Fallback to Firebase user data
+          setUser({
+            id: firebaseUser.uid,
+            email: firebaseUser.email!,
+            fullName: firebaseUser.displayName || '',
+            phoneNumber: '',
+            countryCode: '+91',
+            campus: '',
+          });
         }
       } else {
-        // Clear invalid token
-        localStorage.removeItem('auth_token');
-        localStorage.removeItem('user_data');
+        setUser(null);
       }
-    } catch (error) {
-      console.error('Error checking session:', error);
-    } finally {
       setLoading(false);
-    }
-  };
+    });
+
+    return () => unsubscribe();
+  }, []);
 
   const signUp = async (userData: {
     fullName: string;
@@ -75,51 +94,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       setLoading(true);
       
-      // Check if user already exists
-      const existingUsers = JSON.parse(localStorage.getItem('users') || '[]');
-      if (existingUsers.find((u: any) => u.email === userData.email)) {
-        return { error: { message: 'User with this email already exists' } };
-      }
-
-      // Hash password
-      const hashedPassword = await hashPassword(userData.password);
+      // Create user with Firebase Auth
+      const userCredential = await createUserWithEmailAndPassword(
+        auth, 
+        userData.email, 
+        userData.password
+      );
       
-      // Create user object
-      const newUser = {
-        id: crypto.randomUUID(),
-        email: userData.email,
+      // Update the user's display name
+      await updateProfile(userCredential.user, {
+        displayName: userData.fullName
+      });
+
+      // Save additional user data to Firestore
+      await setDoc(doc(db, 'users', userCredential.user.uid), {
         fullName: userData.fullName,
+        email: userData.email,
         phoneNumber: userData.phoneNumber,
         countryCode: userData.countryCode,
         campus: userData.campus,
-        password: hashedPassword,
         createdAt: new Date().toISOString(),
-      };
-
-      // Save to localStorage
-      existingUsers.push(newUser);
-      localStorage.setItem('users', JSON.stringify(existingUsers));
-
-      // Generate session token
-      const token = generateToken(newUser.id);
-      localStorage.setItem('auth_token', token);
-      
-      // Set user data (without password)
-      const userWithoutPassword = {
-        id: newUser.id,
-        email: newUser.email,
-        fullName: newUser.fullName,
-        phoneNumber: newUser.phoneNumber,
-        countryCode: newUser.countryCode,
-        campus: newUser.campus,
-      };
-      
-      localStorage.setItem('user_data', JSON.stringify(userWithoutPassword));
-      setUser(userWithoutPassword);
+        isVerified: false,
+      });
 
       return { error: null };
-    } catch (error) {
-      return { error: { message: 'Failed to create account. Please try again.' } };
+    } catch (error: any) {
+      console.error('Sign up error:', error);
+      return { 
+        error: { 
+          message: error.message || 'Failed to create account. Please try again.' 
+        } 
+      };
     } finally {
       setLoading(false);
     }
@@ -128,52 +133,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signIn = async (email: string, password: string) => {
     try {
       setLoading(true);
-      
-      // Get users from localStorage
-      const existingUsers = JSON.parse(localStorage.getItem('users') || '[]');
-      const user = existingUsers.find((u: any) => u.email === email);
-      
-      if (!user) {
-        return { error: { message: 'Invalid email or password' } };
-      }
-
-      // Verify password
-      const isValidPassword = await verifyPassword(password, user.password);
-      if (!isValidPassword) {
-        return { error: { message: 'Invalid email or password' } };
-      }
-
-      // Generate session token
-      const token = generateToken(user.id);
-      localStorage.setItem('auth_token', token);
-      
-      // Set user data (without password)
-      const userWithoutPassword = {
-        id: user.id,
-        email: user.email,
-        fullName: user.fullName,
-        phoneNumber: user.phoneNumber,
-        countryCode: user.countryCode,
-        campus: user.campus,
-      };
-      
-      localStorage.setItem('user_data', JSON.stringify(userWithoutPassword));
-      setUser(userWithoutPassword);
-
+      await signInWithEmailAndPassword(auth, email, password);
       return { error: null };
-    } catch (error) {
-      return { error: { message: 'Failed to sign in. Please try again.' } };
+    } catch (error: any) {
+      console.error('Sign in error:', error);
+      let errorMessage = 'Failed to sign in. Please try again.';
+      
+      if (error.code === 'auth/user-not-found') {
+        errorMessage = 'No account found with this email address.';
+      } else if (error.code === 'auth/wrong-password') {
+        errorMessage = 'Incorrect password.';
+      } else if (error.code === 'auth/invalid-email') {
+        errorMessage = 'Invalid email address.';
+      } else if (error.code === 'auth/too-many-requests') {
+        errorMessage = 'Too many failed attempts. Please try again later.';
+      }
+      
+      return { error: { message: errorMessage } };
     } finally {
       setLoading(false);
     }
   };
 
   const signOut = async () => {
-    setLoading(true);
-    localStorage.removeItem('auth_token');
-    localStorage.removeItem('user_data');
-    setUser(null);
-    setLoading(false);
+    try {
+      setLoading(true);
+      await firebaseSignOut(auth);
+    } catch (error) {
+      console.error('Sign out error:', error);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const value = {

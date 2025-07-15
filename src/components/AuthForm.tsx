@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Eye, EyeOff, User, Mail, Phone, GraduationCap, AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { validateEmail, validatePhone, validatePassword, validateName } from '../utils/validation';
+import { validateEmail, validatePhone, validatePassword, validateName, sanitizeInput } from '../utils/validation';
 
 interface AuthFormProps {
   mode: 'login' | 'register';
@@ -43,7 +43,7 @@ const AuthForm: React.FC<AuthFormProps> = ({ mode, onToggleMode }) => {
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    setFormData(prev => ({ ...prev, [name]: sanitizeInput(value) }));
     
     // Clear error when user starts typing
     if (errors[name]) {
