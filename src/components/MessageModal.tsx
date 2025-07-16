@@ -117,7 +117,7 @@ const MessageModal: React.FC<MessageModalProps> = ({ isOpen, onClose, recipient 
       const newMessage: Message = {
         senderId: user.id,
         text: message.trim(),
-        timestamp: serverTimestamp(),
+        timestamp: new Date(),
         read: false
       };
 
@@ -127,20 +127,30 @@ const MessageModal: React.FC<MessageModalProps> = ({ isOpen, onClose, recipient 
       if (conversationDoc.exists()) {
         // Update existing conversation
         await updateDoc(conversationRef, {
-          messages: arrayUnion(newMessage),
+          messages: arrayUnion({
+            ...newMessage,
+            timestamp: serverTimestamp()
+          }),
           lastMessage: newMessage,
           updatedAt: serverTimestamp()
         });
       } else {
-        // Create new conversation
-        const newConversation: Conversation = {
+        // First create the document with empty messages array
+        await setDoc(conversationRef, {
           participants: [user.id, recipient.id],
-          messages: [newMessage],
+          messages: [],
+          updatedAt: serverTimestamp()
+        });
+        
+        // Then add the first message using arrayUnion
+        await updateDoc(conversationRef, {
+          messages: arrayUnion({
+            ...newMessage,
+            timestamp: serverTimestamp()
+          }),
           lastMessage: newMessage,
           updatedAt: serverTimestamp()
-        };
-        
-        await setDoc(conversationRef, newConversation);
+        });
       }
 
       setMessage('');
