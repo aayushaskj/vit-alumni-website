@@ -127,10 +127,7 @@ const MessageModal: React.FC<MessageModalProps> = ({ isOpen, onClose, recipient 
       if (conversationDoc.exists()) {
         // Update existing conversation
         await updateDoc(conversationRef, {
-          messages: arrayUnion({
-            ...newMessage,
-            timestamp: serverTimestamp()
-          }),
+          messages: arrayUnion(newMessage),
           lastMessage: newMessage,
           updatedAt: serverTimestamp()
         });
@@ -144,10 +141,7 @@ const MessageModal: React.FC<MessageModalProps> = ({ isOpen, onClose, recipient 
         
         // Then add the first message using arrayUnion
         await updateDoc(conversationRef, {
-          messages: arrayUnion({
-            ...newMessage,
-            timestamp: serverTimestamp()
-          }),
+          messages: arrayUnion(newMessage),
           lastMessage: newMessage,
           updatedAt: serverTimestamp()
         });
