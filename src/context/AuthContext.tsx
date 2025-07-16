@@ -230,20 +230,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signIn = async (email: string, password: string) => {
     try {
       setLoading(true);
+      console.log('Attempting to sign in with:', email);
       await signInWithEmailAndPassword(auth, email, password);
+      console.log('Sign in successful');
       return { error: null };
     } catch (error: any) {
       console.error('Sign in error:', error);
+      console.error('Error code:', error.code);
+      console.error('Error message:', error.message);
       let errorMessage = 'Failed to sign in. Please try again.';
       
       if (error.code === 'auth/user-not-found') {
         errorMessage = 'No account found with this email address.';
       } else if (error.code === 'auth/wrong-password') {
         errorMessage = 'Incorrect password.';
+      } else if (error.code === 'auth/invalid-credential') {
+        errorMessage = 'Invalid email or password. Please check your credentials.';
       } else if (error.code === 'auth/invalid-email') {
         errorMessage = 'Invalid email address.';
       } else if (error.code === 'auth/too-many-requests') {
         errorMessage = 'Too many failed attempts. Please try again later.';
+      } else if (error.code === 'auth/network-request-failed') {
+        errorMessage = 'Network error. Please check your internet connection.';
+      } else if (error.code === 'auth/unauthorized-domain') {
+        errorMessage = 'This domain is not authorized for Firebase authentication. Please contact support.';
       }
       
       return { error: { message: errorMessage } };
