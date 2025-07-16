@@ -4,8 +4,12 @@ import { populateFirebaseWithSampleData } from '../utils/sampleData';
 const DevTools: React.FC = () => {
   const handlePopulateData = async () => {
     if (window.confirm('This will add sample alumni data to Firebase. Continue?')) {
-      await populateFirebaseWithSampleData();
-      alert('Sample data added successfully! Refresh the Alumni Network page to see the data.');
+      const result = await populateFirebaseWithSampleData();
+      if (result.success) {
+        alert('Sample data added successfully! Refresh the Alumni Network page to see the data.');
+      } else {
+        alert('Error adding sample data: ' + (result.error?.message || 'Unknown error'));
+      }
     }
   };
 

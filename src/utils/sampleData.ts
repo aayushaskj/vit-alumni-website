@@ -261,11 +261,13 @@ export const populateFirebaseWithSampleData = async () => {
   
   try {
     for (const alumnus of sampleAlumniData) {
-      await setDoc(doc(collection(db, 'users'), alumnus.id), alumnus);
+      await setDoc(doc(db, 'users', alumnus.id), alumnus);
       console.log(`Added ${alumnus.fullName} to Firebase`);
     }
     console.log('All sample alumni data added to Firebase successfully!');
+    return { success: true };
   } catch (error) {
     console.error('Error adding sample data to Firebase:', error);
+    return { success: false, error };
   }
 };
