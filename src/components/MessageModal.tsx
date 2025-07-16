@@ -211,33 +211,42 @@ const MessageModal: React.FC<MessageModalProps> = ({ isOpen, onClose, recipient 
           </div>
 
           {/* Messages */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+          <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-neutral-50">
             {conversationLoading ? (
               <div className="flex items-center justify-center h-full">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
               </div>
             ) : messages.length === 0 ? (
               <div className="flex items-center justify-center h-full text-neutral-500">
-                <p>Start a conversation with {recipient.fullName}</p>
+                <div className="text-center">
+                  <MessageSquare size={48} className="mx-auto mb-3 text-neutral-300" />
+                  <p className="font-medium">Start a conversation</p>
+                  <p className="text-sm">Send a message to {recipient.fullName}</p>
+                </div>
               </div>
             ) : (
               messages.map((msg, index) => (
                 <div
                   key={index}
-                  className={`flex ${msg.senderId === user?.id ? 'justify-end' : 'justify-start'}`}
+                  className={`flex ${msg.senderId === user?.id ? 'justify-end' : 'justify-start'} mb-2`}
                 >
                   <div
-                    className={`max-w-xs px-3 py-2 rounded-lg ${
+                    className={`max-w-xs px-4 py-2 rounded-lg shadow-sm ${
                       msg.senderId === user?.id
-                        ? 'bg-primary-600 text-white'
-                        : 'bg-neutral-100 text-neutral-800'
+                        ? 'bg-primary-600 text-white rounded-br-sm'
+                        : 'bg-white text-neutral-800 border border-neutral-200 rounded-bl-sm'
                     }`}
                   >
-                    <p className="text-sm">{msg.text}</p>
+                    <p className="text-sm leading-relaxed">{msg.text}</p>
                     <p className={`text-xs mt-1 ${
-                      msg.senderId === user?.id ? 'text-primary-100' : 'text-neutral-500'
+                      msg.senderId === user?.id ? 'text-primary-100' : 'text-neutral-400'
                     }`}>
                       {formatTime(msg.timestamp)}
+                      {msg.senderId === user?.id && (
+                        <span className="ml-1">
+                          {msg.read ? '✓✓' : '✓'}
+                        </span>
+                      )}
                     </p>
                   </div>
                 </div>
@@ -247,22 +256,26 @@ const MessageModal: React.FC<MessageModalProps> = ({ isOpen, onClose, recipient 
           </div>
 
           {/* Message Input */}
-          <form onSubmit={sendMessage} className="p-4 border-t border-neutral-200">
+          <form onSubmit={sendMessage} className="p-4 border-t border-neutral-200 bg-white">
             <div className="flex space-x-2">
               <input
                 type="text"
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder="Type a message..."
-                className="flex-1 px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
+                placeholder={`Message ${recipient.fullName}...`}
+                className="flex-1 px-4 py-2 border border-neutral-300 rounded-full focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                 disabled={loading}
               />
               <button
                 type="submit"
                 disabled={loading || !message.trim()}
-                className="px-4 py-2 bg-primary-600 text-white rounded-md hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
+                className="px-4 py-2 bg-primary-600 text-white rounded-full hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center transition-colors"
               >
-                <Send size={16} />
+                {loading ? (
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                ) : (
+                  <Send size={16} />
+                )}
               </button>
             </div>
           </form>

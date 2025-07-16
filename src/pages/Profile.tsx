@@ -598,7 +598,13 @@ const Profile: React.FC = () => {
 
           {/* Messages Section */}
           {!isEditing && (
-            <div className="mt-8">
+            <div className="mt-12">
+              <div className="mb-6">
+                <h2 className="text-2xl font-bold mb-2">Messages & Communications</h2>
+                <p className="text-neutral-600">
+                  Stay connected with fellow alumni through direct messages
+                </p>
+              </div>
               <MessagesInbox />
             </div>
           )}
