@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Filter, MapPin, Briefcase, GraduationCap, ChevronDown, Users } from 'lucide-react';
+import { Search, Filter, MapPin, Briefcase, GraduationCap, ChevronDown, Users, ChevronLeft, ChevronRight } from 'lucide-react';
 import { collection, getDocs, query, where, orderBy } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { motion } from 'framer-motion';
@@ -28,12 +28,64 @@ const Network: React.FC = () => {
   const [filteredAlumni, setFilteredAlumni] = useState<AlumniProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
   const [filters, setFilters] = useState({
-    batch: '',
+    yearOfGraduation: '',
     department: '',
-    location: '',
-    campus: ''
+    location: ''
   });
+
+  const ITEMS_PER_PAGE = 10;
+
+  // Generate year options from 1984 to 2025
+  const yearOptions = Array.from({ length: 2025 - 1984 + 1 }, (_, i) => 2025 - i);
+
+  const departmentOptions = [
+    'B.Tech Computer Science',
+    'B.Tech Electronics',
+    'B.Tech Mechanical Engineering',
+    'B.Tech Civil Engineering',
+    'B.Tech Electrical Engineering',
+    'B.Tech Information Technology',
+    'M.Tech Business Analytics',
+    'M.Tech Biotechnology',
+    'B.Arch Architecture',
+    'Others'
+  ];
+
+  const locationOptions = [
+    'India',
+    'USA',
+    'UK',
+    'UAE',
+    'Singapore',
+    'Australia',
+    'Others'
+  ];
+
+  // Function to get country from city
+  const getCountryFromCity = (city: string): string => {
+    const cityToCountry: { [key: string]: string } = {
+      'Bangalore': 'India',
+      'Mumbai': 'India',
+      'Chennai': 'India',
+      'Hyderabad': 'India',
+      'Delhi': 'India',
+      'Pune': 'India',
+      'San Francisco': 'USA',
+      'New York': 'USA',
+      'San Jose': 'USA',
+      'Seattle': 'USA',
+      'London': 'UK',
+      'Manchester': 'UK',
+      'Dubai': 'UAE',
+      'Abu Dhabi': 'UAE',
+      'Singapore': 'Singapore',
+      'Sydney': 'Australia',
+      'Melbourne': 'Australia'
+    };
+    return cityToCountry[city] || 'Others';
+  };
 
   // Fetch alumni from Firebase
   useEffect(() => {
@@ -98,24 +150,34 @@ const Network: React.FC = () => {
     }
 
     // Apply filters
-    if (filters.batch) {
-      filtered = filtered.filter(person => person.classOf.toString() === filters.batch);
+    if (filters.yearOfGraduation) {
+      filtered = filtered.filter(person => person.classOf.toString() === filters.yearOfGraduation);
     }
-    if (filters.department) {
+    
+    if (filters.department && filters.department !== 'Others') {
       filtered = filtered.filter(person => 
         person.department.toLowerCase().includes(filters.department.toLowerCase())
       );
-    }
-    if (filters.location) {
+    } else if (filters.department === 'Others') {
       filtered = filtered.filter(person => 
-        person.city.toLowerCase().includes(filters.location.toLowerCase())
+        !departmentOptions.slice(0, -1).some(dept => 
+          person.department.toLowerCase().includes(dept.toLowerCase())
+        )
       );
     }
-    if (filters.campus) {
-      filtered = filtered.filter(person => person.campus === filters.campus);
+    
+    if (filters.location && filters.location !== 'Others') {
+      filtered = filtered.filter(person => 
+        getCountryFromCity(person.city) === filters.location
+      );
+    } else if (filters.location === 'Others') {
+      filtered = filtered.filter(person => 
+        getCountryFromCity(person.city) === 'Others'
+      );
     }
 
     setFilteredAlumni(filtered);
+    setCurrentPage(1); // Reset to first page when filters change
   }, [searchTerm, filters, alumni]);
 
   const handleFilterChange = (filterType: string, value: string) => {
@@ -124,12 +186,34 @@ const Network: React.FC = () => {
 
   const clearFilters = () => {
     setFilters({
-      batch: '',
+      yearOfGraduation: '',
       department: '',
-      location: '',
-      campus: ''
+      location: ''
     });
     setSearchTerm('');
+  };
+
+  // Pagination logic
+  const totalPages = Math.ceil(filteredAlumni.length / ITEMS_PER_PAGE);
+  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+  const endIndex = startIndex + ITEMS_PER_PAGE;
+  const currentAlumni = filteredAlumni.slice(startIndex, endIndex);
+
+  const goToPage = (page: number) => {
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const goToPreviousPage = () => {
+    if (currentPage > 1) {
+      goToPage(currentPage - 1);
+    }
+  };
+
+  const goToNextPage = () => {
+    if (currentPage < totalPages) {
+      goToPage(currentPage + 1);
+    }
   };
 
   if (loading) {
@@ -189,18 +273,18 @@ const Network: React.FC = () => {
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
-              className="mb-6 p-4 border border-neutral-200 rounded-md grid grid-cols-1 md:grid-cols-4 gap-4 bg-neutral-50"
+              className="mb-6 p-4 border border-neutral-200 rounded-md grid grid-cols-1 md:grid-cols-3 gap-4 bg-neutral-50"
             >
               <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-1">Batch Year</label>
+                <label className="block text-sm font-medium text-neutral-700 mb-1">Year of Graduation</label>
                 <select 
-                  value={filters.batch}
-                  onChange={(e) => handleFilterChange('batch', e.target.value)}
+                  value={filters.yearOfGraduation}
+                  onChange={(e) => handleFilterChange('yearOfGraduation', e.target.value)}
                   className="w-full p-2 border border-neutral-300 rounded-md"
                 >
-                  <option value="">All Batches</option>
-                  {[...Array(20)].map((_, i) => (
-                    <option key={i} value={2024 - i}>{2024 - i}</option>
+                  <option value="">All Years</option>
+                  {yearOptions.map((year) => (
+                    <option key={year} value={year}>{year}</option>
                   ))}
                 </select>
               </div>
@@ -212,45 +296,31 @@ const Network: React.FC = () => {
                   className="w-full p-2 border border-neutral-300 rounded-md"
                 >
                   <option value="">All Departments</option>
-                  <option value="Computer Science">Computer Science</option>
-                  <option value="Electronics">Electronics</option>
-                  <option value="Mechanical">Mechanical Engineering</option>
-                  <option value="Civil">Civil Engineering</option>
-                  <option value="Business">Business</option>
-                  <option value="Biotechnology">Biotechnology</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-1">Campus</label>
-                <select 
-                  value={filters.campus}
-                  onChange={(e) => handleFilterChange('campus', e.target.value)}
-                  className="w-full p-2 border border-neutral-300 rounded-md"
-                >
-                  <option value="">All Campuses</option>
-                  <option value="Vellore">VIT Vellore</option>
-                  <option value="Chennai">VIT Chennai</option>
-                  <option value="Bhopal">VIT Bhopal</option>
-                  <option value="AP">VIT AP</option>
-                  <option value="Bangalore">VIT Bangalore</option>
+                  {departmentOptions.map((dept) => (
+                    <option key={dept} value={dept}>{dept}</option>
+                  ))}
                 </select>
               </div>
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-1">Location</label>
-                <input
-                  type="text"
-                  placeholder="Enter city..."
+                <select 
                   value={filters.location}
                   onChange={(e) => handleFilterChange('location', e.target.value)}
                   className="w-full p-2 border border-neutral-300 rounded-md"
-                />
+                >
+                  <option value="">All Locations</option>
+                  {locationOptions.map((location) => (
+                    <option key={location} value={location}>{location}</option>
+                  ))}
+                </select>
               </div>
             </motion.div>
           )}
 
           <div className="mb-4 flex items-center justify-between">
             <p className="text-neutral-600">
-              Showing {filteredAlumni.length} of {alumni.length} alumni
+              Showing {startIndex + 1}-{Math.min(endIndex, filteredAlumni.length)} of {filteredAlumni.length} alumni
+              {filteredAlumni.length !== alumni.length && ` (filtered from ${alumni.length} total)`}
             </p>
             {filteredAlumni.length === 0 && searchTerm && (
               <p className="text-neutral-500">No alumni found matching your search criteria</p>
@@ -267,104 +337,134 @@ const Network: React.FC = () => {
               <button className="btn btn-primary">Complete Your Profile</button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredAlumni.map((person) => (
-                <motion.div 
-                  key={person.id} 
-                  className="card hover:shadow-xl transition-shadow"
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3 }}
-                >
-                  <div className="flex items-start gap-4">
-                    <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-neutral-200 flex-shrink-0">
-                      {person.photo ? (
-                        <img 
-                          src={person.photo} 
-                          alt={person.fullName} 
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="w-full h-full bg-primary-100 flex items-center justify-center">
-                          <span className="text-primary-600 font-semibold text-lg">
-                            {person.fullName.charAt(0)}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h3 className="text-lg font-semibold truncate">{person.fullName}</h3>
-                      <p className="text-neutral-600 text-sm">Class of {person.classOf}</p>
-                      <p className="text-neutral-500 text-sm">{person.campus} Campus</p>
-                    </div>
-                  </div>
-                  
-                  <div className="mt-4 space-y-2">
-                    <div className="flex items-center gap-2">
-                      <Briefcase size={16} className="text-neutral-500 flex-shrink-0" />
-                      <p className="text-neutral-700 text-sm truncate">
-                        {person.currentPosition} at {person.currentCompany}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <MapPin size={16} className="text-neutral-500 flex-shrink-0" />
-                      <p className="text-neutral-700 text-sm">{person.city}</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <GraduationCap size={16} className="text-neutral-500 flex-shrink-0" />
-                      <p className="text-neutral-700 text-sm">{person.department}</p>
-                    </div>
-                  </div>
-
-                  {person.skills && person.skills.length > 0 && (
-                    <div className="mt-4">
-                      <div className="flex flex-wrap gap-1">
-                        {person.skills.slice(0, 3).map((skill, index) => (
-                          <span key={index} className="px-2 py-1 bg-neutral-100 text-neutral-700 text-xs rounded-full">
-                            {skill}
-                          </span>
-                        ))}
-                        {person.skills.length > 3 && (
-                          <span className="px-2 py-1 bg-neutral-100 text-neutral-500 text-xs rounded-full">
-                            +{person.skills.length - 3} more
-                          </span>
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {currentAlumni.map((person) => (
+                  <motion.div 
+                    key={person.id} 
+                    className="card hover:shadow-xl transition-shadow"
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3 }}
+                  >
+                    <div className="flex items-start gap-4">
+                      <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-neutral-200 flex-shrink-0">
+                        {person.photo ? (
+                          <img 
+                            src={person.photo} 
+                            alt={person.fullName} 
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-full h-full bg-primary-100 flex items-center justify-center">
+                            <span className="text-primary-600 font-semibold text-lg">
+                              {person.fullName.charAt(0)}
+                            </span>
+                          </div>
                         )}
                       </div>
+                      <div className="flex-1 min-w-0">
+                        <h3 className="text-lg font-semibold truncate">{person.fullName}</h3>
+                        <p className="text-neutral-600 text-sm">Class of {person.classOf}</p>
+                        <p className="text-neutral-500 text-sm">{person.campus} Campus</p>
+                      </div>
                     </div>
-                  )}
+                    
+                    <div className="mt-4 space-y-2">
+                      <div className="flex items-center gap-2">
+                        <Briefcase size={16} className="text-neutral-500 flex-shrink-0" />
+                        <p className="text-neutral-700 text-sm truncate">
+                          {person.currentPosition} at {person.currentCompany}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <MapPin size={16} className="text-neutral-500 flex-shrink-0" />
+                        <p className="text-neutral-700 text-sm">{person.city}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <GraduationCap size={16} className="text-neutral-500 flex-shrink-0" />
+                        <p className="text-neutral-700 text-sm">{person.department}</p>
+                      </div>
+                    </div>
 
-                  <div className="mt-4 flex space-x-2">
-                    <button className="btn btn-primary text-sm flex-1">Connect</button>
-                    <button className="btn btn-outline text-sm flex-1">Message</button>
-                  </div>
-                </motion.div>
-              ))}
-            </div>
-          )}
+                    {person.skills && person.skills.length > 0 && (
+                      <div className="mt-4">
+                        <div className="flex flex-wrap gap-1">
+                          {person.skills.slice(0, 3).map((skill, index) => (
+                            <span key={index} className="px-2 py-1 bg-neutral-100 text-neutral-700 text-xs rounded-full">
+                              {skill}
+                            </span>
+                          ))}
+                          {person.skills.length > 3 && (
+                            <span className="px-2 py-1 bg-neutral-100 text-neutral-500 text-xs rounded-full">
+                              +{person.skills.length - 3} more
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )}
 
-          {filteredAlumni.length > 0 && (
-            <div className="mt-12 flex justify-center">
-              <div className="inline-flex rounded-md shadow-sm">
-                <button className="px-4 py-2 text-sm font-medium text-primary-500 bg-white border border-neutral-300 rounded-l-lg hover:bg-neutral-50">
-                  Previous
-                </button>
-                {[1, 2, 3, 4, 5].map((page) => (
-                  <button 
-                    key={page}
-                    className={`px-4 py-2 text-sm font-medium ${
-                      page === 1 
-                        ? 'text-white bg-primary-600 border border-primary-600' 
-                        : 'text-neutral-700 bg-white border border-neutral-300 hover:bg-neutral-50'
-                    }`}
-                  >
-                    {page}
-                  </button>
+                    <div className="mt-4 flex space-x-2">
+                      <button className="btn btn-primary text-sm flex-1">Connect</button>
+                      <button className="btn btn-outline text-sm flex-1">Message</button>
+                    </div>
+                  </motion.div>
                 ))}
-                <button className="px-4 py-2 text-sm font-medium text-primary-500 bg-white border border-neutral-300 rounded-r-lg hover:bg-neutral-50">
-                  Next
-                </button>
               </div>
-            </div>
+
+              {/* Pagination */}
+              {totalPages > 1 && (
+                <div className="mt-12 flex justify-center">
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={goToPreviousPage}
+                      disabled={currentPage === 1}
+                      className="flex items-center px-3 py-2 text-sm font-medium text-neutral-500 bg-white border border-neutral-300 rounded-l-md hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <ChevronLeft size={16} className="mr-1" />
+                      Previous
+                    </button>
+                    
+                    {/* Page numbers */}
+                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                      let pageNum;
+                      if (totalPages <= 5) {
+                        pageNum = i + 1;
+                      } else if (currentPage <= 3) {
+                        pageNum = i + 1;
+                      } else if (currentPage >= totalPages - 2) {
+                        pageNum = totalPages - 4 + i;
+                      } else {
+                        pageNum = currentPage - 2 + i;
+                      }
+                      
+                      return (
+                        <button
+                          key={pageNum}
+                          onClick={() => goToPage(pageNum)}
+                          className={`px-3 py-2 text-sm font-medium border ${
+                            currentPage === pageNum
+                              ? 'text-white bg-primary-600 border-primary-600'
+                              : 'text-neutral-700 bg-white border-neutral-300 hover:bg-neutral-50'
+                          }`}
+                        >
+                          {pageNum}
+                        </button>
+                      );
+                    })}
+                    
+                    <button
+                      onClick={goToNextPage}
+                      disabled={currentPage === totalPages}
+                      className="flex items-center px-3 py-2 text-sm font-medium text-neutral-500 bg-white border border-neutral-300 rounded-r-md hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Next
+                      <ChevronRight size={16} className="ml-1" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
       </section>

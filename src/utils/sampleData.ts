@@ -8,7 +8,7 @@ export const sampleAlumniData = [
     campus: 'Vellore',
     classOf: 2015,
     city: 'Bangalore',
-    department: 'Computer Science',
+    department: 'B.Tech Computer Science',
     currentCompany: 'Google',
     currentPosition: 'Senior Software Engineer',
     linkedin: 'https://linkedin.com/in/priyasharma',
@@ -46,7 +46,7 @@ export const sampleAlumniData = [
     campus: 'Chennai',
     classOf: 2010,
     city: 'San Francisco',
-    department: 'Electronics',
+    department: 'B.Tech Electronics',
     currentCompany: 'Meta',
     currentPosition: 'Product Manager',
     linkedin: 'https://linkedin.com/in/rahulmehta',
@@ -90,7 +90,7 @@ export const sampleAlumniData = [
     campus: 'Vellore',
     classOf: 2018,
     city: 'Hyderabad',
-    department: 'Computer Science',
+    department: 'B.Tech Computer Science',
     currentCompany: 'Microsoft',
     currentPosition: 'Data Scientist',
     linkedin: 'https://linkedin.com/in/ananyapatel',
@@ -134,7 +134,7 @@ export const sampleAlumniData = [
     campus: 'Bhopal',
     classOf: 2012,
     city: 'Dubai',
-    department: 'Mechanical Engineering',
+    department: 'B.Tech Mechanical Engineering',
     currentCompany: 'Siemens',
     currentPosition: 'Project Manager',
     linkedin: 'https://linkedin.com/in/vikramsingh',
@@ -172,7 +172,7 @@ export const sampleAlumniData = [
     campus: 'Chennai',
     classOf: 2016,
     city: 'Mumbai',
-    department: 'Business',
+    department: 'M.Tech Business Analytics',
     currentCompany: 'JP Morgan',
     currentPosition: 'Investment Analyst',
     linkedin: 'https://linkedin.com/in/aishwaryakumar',
@@ -194,7 +194,7 @@ export const sampleAlumniData = [
     education: [
       {
         college: 'VIT Business School',
-        degree: 'MBA Finance',
+        degree: 'M.Tech Business Analytics',
         startYear: 2014,
         endYear: 2016
       },
@@ -216,7 +216,7 @@ export const sampleAlumniData = [
     campus: 'AP',
     classOf: 2014,
     city: 'London',
-    department: 'Civil Engineering',
+    department: 'B.Tech Civil Engineering',
     currentCompany: 'Foster + Partners',
     currentPosition: 'Structural Engineer',
     linkedin: 'https://linkedin.com/in/ravidesai',
@@ -251,12 +251,181 @@ export const sampleAlumniData = [
     ],
     profileCompleted: true,
     createdAt: '2023-06-18T13:45:00Z'
+  },
+  {
+    id: 'user7',
+    fullName: 'Neha Gupta',
+    email: 'neha.gupta@example.com',
+    phoneNumber: '+65 9123 4567',
+    campus: 'Vellore',
+    classOf: 2019,
+    city: 'Singapore',
+    department: 'B.Arch Architecture',
+    currentCompany: 'WOHA Architects',
+    currentPosition: 'Senior Architect',
+    linkedin: 'https://linkedin.com/in/nehagupta',
+    aboutMe: 'Sustainable architecture specialist focused on green building design and urban planning. Passionate about creating environmentally conscious spaces.',
+    skills: ['AutoCAD', 'SketchUp', 'Revit', 'Sustainable Design', 'Urban Planning'],
+    photo: 'https://randomuser.me/api/portraits/women/7.jpg',
+    workExperience: [
+      {
+        company: 'WOHA Architects',
+        yearsWorked: '2021-Present',
+        aboutWork: 'Leading sustainable architecture projects in Southeast Asia. Designed award-winning green buildings with LEED certification.'
+      },
+      {
+        company: 'DLN Architects',
+        yearsWorked: '2019-2021',
+        aboutWork: 'Junior architect working on residential and commercial projects. Specialized in 3D modeling and visualization.'
+      }
+    ],
+    education: [
+      {
+        college: 'VIT University',
+        degree: 'B.Arch Architecture',
+        startYear: 2014,
+        endYear: 2019
+      }
+    ],
+    profileCompleted: true,
+    createdAt: '2023-07-22T08:15:00Z'
+  },
+  {
+    id: 'user8',
+    fullName: 'Arjun Nair',
+    email: 'arjun.nair@example.com',
+    phoneNumber: '+61 4 1234 5678',
+    campus: 'Chennai',
+    classOf: 2013,
+    city: 'Sydney',
+    department: 'M.Tech Biotechnology',
+    currentCompany: 'CSL Limited',
+    currentPosition: 'Research Scientist',
+    linkedin: 'https://linkedin.com/in/arjunnair',
+    aboutMe: 'Biotechnology researcher specializing in vaccine development and immunology. Published 15+ research papers in peer-reviewed journals.',
+    skills: ['Molecular Biology', 'Immunology', 'Cell Culture', 'PCR', 'Research'],
+    photo: 'https://randomuser.me/api/portraits/men/8.jpg',
+    workExperience: [
+      {
+        company: 'CSL Limited',
+        yearsWorked: '2018-Present',
+        aboutWork: 'Leading vaccine research projects. Contributed to COVID-19 vaccine development and clinical trials.'
+      },
+      {
+        company: 'Biocon',
+        yearsWorked: '2015-2018',
+        aboutWork: 'Research associate in biologics division. Worked on monoclonal antibody development for cancer treatment.'
+      }
+    ],
+    education: [
+      {
+        college: 'VIT University',
+        degree: 'M.Tech Biotechnology',
+        startYear: 2011,
+        endYear: 2013
+      },
+      {
+        college: 'University of Melbourne',
+        degree: 'PhD Immunology',
+        startYear: 2013,
+        endYear: 2017
+      }
+    ],
+    profileCompleted: true,
+    createdAt: '2023-08-30T12:45:00Z'
+  },
+  {
+    id: 'user9',
+    fullName: 'Kavya Reddy',
+    email: 'kavya.reddy@example.com',
+    phoneNumber: '+1 408 555 9876',
+    campus: 'Bhopal',
+    classOf: 2017,
+    city: 'San Jose',
+    department: 'B.Tech Information Technology',
+    currentCompany: 'Apple',
+    currentPosition: 'iOS Developer',
+    linkedin: 'https://linkedin.com/in/kavyareddy',
+    aboutMe: 'Mobile app developer with expertise in iOS development. Passionate about creating intuitive user experiences and performance optimization.',
+    skills: ['Swift', 'iOS Development', 'Xcode', 'UIKit', 'Core Data'],
+    photo: 'https://randomuser.me/api/portraits/women/9.jpg',
+    workExperience: [
+      {
+        company: 'Apple',
+        yearsWorked: '2020-Present',
+        aboutWork: 'iOS developer working on core system apps. Contributed to performance improvements in iOS 15 and 16.'
+      },
+      {
+        company: 'Uber',
+        yearsWorked: '2017-2020',
+        aboutWork: 'Mobile engineer for Uber rider app. Implemented real-time tracking features and payment integration.'
+      }
+    ],
+    education: [
+      {
+        college: 'VIT University',
+        degree: 'B.Tech Information Technology',
+        startYear: 2013,
+        endYear: 2017
+      }
+    ],
+    profileCompleted: true,
+    createdAt: '2023-09-14T16:30:00Z'
+  },
+  {
+    id: 'user10',
+    fullName: 'Sanjay Krishnan',
+    email: 'sanjay.krishnan@example.com',
+    phoneNumber: '+91 98765 11111',
+    campus: 'AP',
+    classOf: 2011,
+    city: 'Chennai',
+    department: 'B.Tech Electrical Engineering',
+    currentCompany: 'Tesla',
+    currentPosition: 'Battery Engineer',
+    linkedin: 'https://linkedin.com/in/sanjaykrishnan',
+    aboutMe: 'Electrical engineer specializing in battery technology and electric vehicle systems. Working on next-generation battery solutions for sustainable transportation.',
+    skills: ['Battery Technology', 'Electric Vehicles', 'Power Electronics', 'MATLAB', 'Circuit Design'],
+    photo: 'https://randomuser.me/api/portraits/men/10.jpg',
+    workExperience: [
+      {
+        company: 'Tesla',
+        yearsWorked: '2019-Present',
+        aboutWork: 'Battery engineer working on Model S and Model 3 battery systems. Led team that improved battery efficiency by 15%.'
+      },
+      {
+        company: 'Mahindra Electric',
+        yearsWorked: '2015-2019',
+        aboutWork: 'Senior engineer in EV division. Developed battery management systems for electric two-wheelers.'
+      },
+      {
+        company: 'ABB',
+        yearsWorked: '2011-2015',
+        aboutWork: 'Power systems engineer working on grid automation and smart grid solutions.'
+      }
+    ],
+    education: [
+      {
+        college: 'VIT University',
+        degree: 'B.Tech Electrical Engineering',
+        startYear: 2007,
+        endYear: 2011
+      },
+      {
+        college: 'IIT Madras',
+        degree: 'M.Tech Power Systems',
+        startYear: 2013,
+        endYear: 2015
+      }
+    ],
+    profileCompleted: true,
+    createdAt: '2023-10-05T14:20:00Z'
   }
 ];
 
 // Function to populate Firebase with sample data (for development/testing)
 export const populateFirebaseWithSampleData = async () => {
-  const { collection, doc, setDoc } = await import('firebase/firestore');
+  const { doc, setDoc } = await import('firebase/firestore');
   const { db } = await import('../lib/firebase');
   
   try {
