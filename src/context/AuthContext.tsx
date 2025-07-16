@@ -20,6 +20,9 @@ interface UserProfile {
   photo?: string;
   city?: string;
   classOf?: number;
+  department?: string;
+  currentCompany?: string;
+  currentPosition?: string;
   linkedin?: string;
   aboutMe?: string;
   skills?: string[];
@@ -71,30 +74,67 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
-        // Get additional user data from Firestore
-        const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
-        if (userDoc.exists()) {
-          const userData = userDoc.data();
-          setUser({
-            id: firebaseUser.uid,
-            email: firebaseUser.email!,
-            fullName: userData.fullName || firebaseUser.displayName || '',
-            phoneNumber: userData.phoneNumber || '',
-            countryCode: userData.countryCode || '+91',
-            campus: userData.campus || '',
-            photo: userData.photo || '',
-            city: userData.city || '',
-            classOf: userData.classOf || null,
-            linkedin: userData.linkedin || '',
-            aboutMe: userData.aboutMe || '',
-            skills: userData.skills || [],
-            resume: userData.resume || '',
-            workExperience: userData.workExperience || [],
-            education: userData.education || [],
-            profileCompleted: userData.profileCompleted || false,
-          });
-        } else {
-          // Fallback to Firebase user data
+        try {
+          // Get additional user data from Firestore
+          const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
+          if (userDoc.exists()) {
+            const userData = userDoc.data();
+            setUser({
+              id: firebaseUser.uid,
+              email: firebaseUser.email!,
+              fullName: userData.fullName || firebaseUser.displayName || '',
+              phoneNumber: userData.phoneNumber || '',
+              countryCode: userData.countryCode || '+91',
+              campus: userData.campus || '',
+              photo: userData.photo || '',
+              city: userData.city || '',
+              classOf: userData.classOf || null,
+              department: userData.department || '',
+              currentCompany: userData.currentCompany || '',
+              currentPosition: userData.currentPosition || '',
+              linkedin: userData.linkedin || '',
+              aboutMe: userData.aboutMe || '',
+              skills: userData.skills || [],
+              resume: userData.resume || '',
+              workExperience: userData.workExperience || [],
+              education: userData.education || [],
+              profileCompleted: userData.profileCompleted || false,
+            });
+          } else {
+            // If document doesn't exist, create it with basic info
+            const initialUserData = {
+              id: firebaseUser.uid,
+              email: firebaseUser.email!,
+              fullName: firebaseUser.displayName || '',
+              phoneNumber: '',
+              countryCode: '+91',
+              campus: '',
+              photo: '',
+              city: '',
+              classOf: null,
+              department: '',
+              currentCompany: '',
+              currentPosition: '',
+              linkedin: '',
+              aboutMe: '',
+              skills: [],
+              resume: '',
+              workExperience: [],
+              education: [],
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+              profileCompleted: false,
+            };
+            
+            // Create the document
+            await setDoc(doc(db, 'users', firebaseUser.uid), initialUserData);
+            
+            // Set user state
+            setUser(initialUserData);
+          }
+        } catch (error) {
+          console.error('Error fetching/creating user document:', error);
+          // Fallback to basic Firebase user data
           setUser({
             id: firebaseUser.uid,
             email: firebaseUser.email!,
@@ -105,6 +145,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             photo: '',
             city: '',
             classOf: null,
+            department: '',
+            currentCompany: '',
+            currentPosition: '',
             linkedin: '',
             aboutMe: '',
             skills: [],
@@ -146,19 +189,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         displayName: userData.fullName
       });
 
-      // Save additional user data to Firestore
+      // Create initial user document in Firestore immediately
       await setDoc(doc(db, 'users', userCredential.user.uid), {
-        fullName: userData.fullName,
+        id: userCredential.user.uid,
         email: userData.email,
+        fullName: userData.fullName,
         phoneNumber: userData.phoneNumber,
         countryCode: userData.countryCode,
         campus: userData.campus,
-        createdAt: new Date().toISOString(),
-        isVerified: false,
-        profileCompleted: false,
+        photo: '',
+        city: '',
+        classOf: null,
+        department: '',
+        currentCompany: '',
+        currentPosition: '',
+        linkedin: '',
+        aboutMe: '',
         skills: [],
+        resume: '',
         workExperience: [],
         education: [],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        profileCompleted: false,
       });
 
       return { error: null };
