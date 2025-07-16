@@ -3,6 +3,7 @@ import { Search, Filter, MapPin, Briefcase, GraduationCap, ChevronDown, Users, C
 import { collection, getDocs, query, where, orderBy } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { motion } from 'framer-motion';
+import MessageModal from '../components/MessageModal';
 
 interface AlumniProfile {
   id: string;
@@ -29,6 +30,11 @@ const Network: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
+  const [selectedRecipient, setSelectedRecipient] = useState<{
+    id: string;
+    fullName: string;
+    photo?: string;
+  } | null>(null);
   const [filters, setFilters] = useState({
     yearOfGraduation: '',
     department: '',
@@ -202,6 +208,14 @@ const Network: React.FC = () => {
   const goToPage = (page: number) => {
     setCurrentPage(page);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openMessageModal = (alumnus: AlumniProfile) => {
+    setSelectedRecipient({
+      id: alumnus.id,
+      fullName: alumnus.fullName,
+      photo: alumnus.photo
+    });
   };
 
   const goToPreviousPage = () => {
@@ -406,7 +420,12 @@ const Network: React.FC = () => {
 
                     <div className="mt-4 flex space-x-2">
                       <button className="btn btn-primary text-sm flex-1">Connect</button>
-                      <button className="btn btn-outline text-sm flex-1">Message</button>
+                      <button 
+                        className="btn btn-outline text-sm flex-1"
+                        onClick={() => openMessageModal(person)}
+                      >
+                        Message
+                      </button>
                     </div>
                   </motion.div>
                 ))}
@@ -468,6 +487,14 @@ const Network: React.FC = () => {
           )}
         </div>
       </section>
+
+      {selectedRecipient && (
+        <MessageModal
+          isOpen={!!selectedRecipient}
+          onClose={() => setSelectedRecipient(null)}
+          recipient={selectedRecipient}
+        />
+      )}
     </>
   );
 };

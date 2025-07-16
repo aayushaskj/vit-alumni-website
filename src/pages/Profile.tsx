@@ -5,6 +5,7 @@ import {
   Phone, Linkedin, FileText, Edit, Camera, Plus, X, AlertCircle 
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import MessagesInbox from '../components/MessagesInbox';
 
 const Profile: React.FC = () => {
   const { user, updateUserProfile } = useAuth();
@@ -594,6 +595,13 @@ const Profile: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {/* Messages Section */}
+          {!isEditing && (
+            <div className="mt-8">
+              <MessagesInbox />
+            </div>
+          )}
         </div>
       </section>
     </>
