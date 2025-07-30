@@ -88,6 +88,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const loadUserProfile = async (authUser: User) => {
     try {
+      setLoading(true);
+
       // Get user profile from alumni_profiles table
       const { data: profileData, error } = await supabase
         .from('alumni_profiles')
@@ -95,9 +97,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .eq('id', authUser.id)
         .single();
 
-      if (error) {
+      if (error && error.code !== 'PGRST116') {
         console.error('Error loading user profile:', error);
-        // Create basic user profile if it doesn't exist
+        // Create basic user profile for auth user
         const basicProfile: UserProfile = {
           id: authUser.id,
           email: authUser.email!,
@@ -108,34 +110,49 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           profileCompleted: false,
         };
         setUser(basicProfile);
-      } else if (profileData) {
+        return;
+      }
+
+      if (profileData) {
         // Map Supabase profile to UserProfile
         const userProfile: UserProfile = {
           id: profileData.id,
           email: profileData.email,
           fullName: profileData.full_name,
-          phoneNumber: profileData.phone_number,
-          countryCode: profileData.country_code,
-          campus: profileData.campus,
-          photo: profileData.profile_image_url,
-          city: profileData.location,
-          classOf: profileData.batch_year,
-          department: profileData.department,
-          currentCompany: profileData.current_company,
-          currentPosition: profileData.current_position,
-          linkedin: profileData.linkedin_url,
-          aboutMe: profileData.bio,
-          skills: [], // Skills not in current schema
-          resume: '', // Resume not in current schema
-          workExperience: [], // Work experience not in current schema
-          education: [], // Education not in current schema
-          profileCompleted: profileData.is_verified,
+          phoneNumber: profileData.phone_number || '',
+          countryCode: profileData.country_code || '+91',
+          campus: profileData.campus || '',
+          photo: profileData.profile_image_url || '',
+          city: profileData.location || '',
+          classOf: profileData.batch_year || undefined,
+          department: profileData.department || '',
+          currentCompany: profileData.current_company || '',
+          currentPosition: profileData.current_position || '',
+          linkedin: profileData.linkedin_url || '',
+          aboutMe: profileData.bio || '',
+          skills: [],
+          resume: '',
+          workExperience: [],
+          education: [],
+          profileCompleted: profileData.is_verified || false,
         };
         setUser(userProfile);
+      } else {
+        // No profile found, create basic profile
+        const basicProfile: UserProfile = {
+          id: authUser.id,
+          email: authUser.email!,
+          fullName: authUser.user_metadata?.full_name || '',
+          phoneNumber: '',
+          countryCode: '+91',
+          campus: '',
+          profileCompleted: false,
+        };
+        setUser(basicProfile);
       }
     } catch (error) {
       console.error('Error in loadUserProfile:', error);
-      // Set basic user profile even on error to prevent infinite loading
+      // Set basic user profile even on error
       const basicProfile: UserProfile = {
         id: authUser.id,
         email: authUser.email!,
@@ -299,7 +316,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (error) throw error;
       
       setUser(null);
-      window.location.reload();
+      window.location.href = '/';
     } catch (error) {
       console.error('Sign out error:', error);
       alert("Logout failed: " + (error as Error).message);

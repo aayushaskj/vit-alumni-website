@@ -98,11 +98,16 @@ const AuthForm: React.FC<AuthFormProps> = ({ mode, onToggleMode }) => {
       return;
     }
 
+    setErrors({}); // Clear any existing errors
+
     try {
       if (mode === 'login') {
         const { error } = await signIn(formData.email, formData.password);
         if (error) {
           setErrors({ submit: error.message });
+        } else {
+          // Login successful, user will be redirected by the auth context
+          console.log('Login successful');
         }
       } else {
         const { error } = await signUp({
@@ -116,6 +121,9 @@ const AuthForm: React.FC<AuthFormProps> = ({ mode, onToggleMode }) => {
         
         if (error) {
           setErrors({ submit: error.message });
+        } else {
+          // Signup successful
+          console.log('Signup successful');
         }
       }
     } catch (error) {
