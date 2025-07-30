@@ -50,70 +50,98 @@ const MessagesInbox: React.FC = () => {
   useEffect(() => {
     if (!user) return;
 
-    // Listen to conversations where user is a participant
-    const conversationsRef = collection(db, 'messages');
-    const q = query(
-      conversationsRef,
-      where('participants', 'array-contains', user.id),
-      orderBy('updatedAt', 'desc')
-    );
+    const fetchConversations = () => {
+      try {
+        const q = query(
+          collection(db, 'messages'),
+          where('participants', 'array-contains', user.id),
+          orderBy('updatedAt', 'desc')
+        );
 
-    const unsubscribe = onSnapshot(q, async (snapshot) => {
-      const conversationPromises = snapshot.docs.map(async (docSnapshot) => {
-        const data = docSnapshot.data();
-        const otherUserId = data.participants.find((id: string) => id !== user.id);
-        
-        // Get other user's profile
-        let otherUser = {
-          id: otherUserId,
-          fullName: 'Unknown User',
-          photo: ''
-        };
+        const unsubscribe = onSnapshot(q, 
+          async (snapshot) => {
+            const conversationPromises = snapshot.docs.map(async (docSnapshot) => {
+              const data = docSnapshot.data();
+              const otherUserId = data.participants.find((id: string) => id !== user.id);
+              
+              // Get other user's profile
+              let otherUser = {
+                id: otherUserId,
+                fullName: 'Unknown User',
+                photo: ''
+              };
 
-        try {
-          const userDoc = await getDoc(doc(db, 'users', otherUserId));
-          if (userDoc.exists()) {
-            const userData = userDoc.data();
-            otherUser = {
-              id: otherUserId,
-              fullName: userData.fullName || 'Unknown User',
-              photo: userData.photo || ''
-            };
+              try {
+                const userDoc = await getDoc(doc(db, 'users', otherUserId));
+                if (userDoc.exists()) {
+                  const userData = userDoc.data();
+                  otherUser = {
+                    id: otherUserId,
+                    fullName: userData.fullName || 'Unknown User',
+                    photo: userData.photo || ''
+                  };
+                }
+              } catch (error) {
+                console.error('Error fetching user data:', error);
+              }
+
+              // Count unread messages
+              const unreadCount = data.messages?.filter(
+                (msg: Message) => msg.senderId !== user.id && !msg.read
+              ).length || 0;
+
+              return {
+                id: docSnapshot.id,
+                participants: data.participants,
+                messages: data.messages || [],
+                lastMessage: data.lastMessage,
+                updatedAt: data.updatedAt,
+                otherUser,
+                unreadCount
+              };
+            });
+
+            const conversationsData = await Promise.all(conversationPromises);
+            
+            // Sort by last message timestamp
+            conversationsData.sort((a, b) => {
+              const aTime = a.lastMessage?.timestamp?.toMillis?.() || 0;
+              const bTime = b.lastMessage?.timestamp?.toMillis?.() || 0;
+              return bTime - aTime;
+            });
+
+            setConversations(conversationsData);
+            setLoading(false);
+          },
+          (error) => {
+            console.error('Error fetching conversations:', error);
+            if (error.code === 'permission-denied') {
+              console.log('Permission denied for messages collection');
+              setConversations([]);
+            }
+            setLoading(false);
           }
-        } catch (error) {
-          console.error('Error fetching user data:', error);
+        );
+
+        return unsubscribe;
+      } catch (error: any) {
+        console.error('Error setting up conversation listener:', error);
+        setLoading(false);
+        if (error.code === 'permission-denied') {
+          console.log('Permission denied - unable to access messages');
+          setConversations([]);
         }
+        return () => {};
+      }
+    };
 
-        // Count unread messages
-        const unreadCount = data.messages?.filter(
-          (msg: Message) => msg.senderId !== user.id && !msg.read
-        ).length || 0;
-
-        return {
-          id: docSnapshot.id,
-          participants: data.participants,
-          messages: data.messages || [],
-          lastMessage: data.lastMessage,
-          updatedAt: data.updatedAt,
-          otherUser,
-          unreadCount
-        };
-      });
-
-      const conversationsData = await Promise.all(conversationPromises);
-      
-      // Sort by last message timestamp
-      conversationsData.sort((a, b) => {
-        const aTime = a.lastMessage?.timestamp?.toMillis?.() || 0;
-        const bTime = b.lastMessage?.timestamp?.toMillis?.() || 0;
-        return bTime - aTime;
-      });
-
-      setConversations(conversationsData);
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
+    const unsubscribe = fetchConversations();
+    
+    return () => {
+      if (typeof unsubscribe === 'function') {
+        unsubscribe();
+      }
+    };
   }, [user]);
 
   // Filter conversations based on search and unread filter

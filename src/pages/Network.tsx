@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Filter, MapPin, Briefcase, GraduationCap, ChevronDown, Users, ChevronLeft, ChevronRight } from 'lucide-react';
-import { collection, getDocs, query, where, orderBy } from 'firebase/firestore';
+import { collection, getDocs, query, where, orderBy, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { motion } from 'framer-motion';
 import MessageModal from '../components/MessageModal';
@@ -93,50 +93,51 @@ const Network: React.FC = () => {
     return cityToCountry[city] || 'Others';
   };
 
+  // Add error handling for Firestore operations
+  const fetchAlumni = async () => {
+    try {
+      setLoading(true);
+      const q = query(
+        collection(db, 'users'),
+        where('profileCompleted', '==', true),
+        orderBy('fullName')
+      );
+      
+      const querySnapshot = await getDocs(q);
+      const alumniData: AlumniProfile[] = [];
+      
+      querySnapshot.forEach((doc) => {
+        const data = doc.data();
+        alumniData.push({
+          id: doc.id,
+          fullName: data.fullName || '',
+          email: data.email || '',
+          phoneNumber: data.phoneNumber || '',
+          campus: data.campus || '',
+          classOf: data.classOf || 0,
+          city: data.city || '',
+          department: data.department || '',
+          currentCompany: data.currentCompany || '',
+          currentPosition: data.currentPosition || '',
+          linkedin: data.linkedin || '',
+          aboutMe: data.aboutMe || '',
+          skills: data.skills || [],
+          photo: data.photo || '',
+          profileCompleted: data.profileCompleted || false,
+        });
+      });
+      
+      setAlumni(alumniData);
+      setFilteredAlumni(alumniData);
+    } catch (error) {
+      console.error('Error fetching alumni:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Fetch alumni from Firebase
   useEffect(() => {
-    const fetchAlumni = async () => {
-      try {
-        setLoading(true);
-        const q = query(
-          collection(db, 'users'),
-          where('profileCompleted', '==', true),
-          orderBy('fullName')
-        );
-        
-        const querySnapshot = await getDocs(q);
-        const alumniData: AlumniProfile[] = [];
-        
-        querySnapshot.forEach((doc) => {
-          const data = doc.data();
-          alumniData.push({
-            id: doc.id,
-            fullName: data.fullName || '',
-            email: data.email || '',
-            phoneNumber: data.phoneNumber || '',
-            campus: data.campus || '',
-            classOf: data.classOf || 0,
-            city: data.city || '',
-            department: data.department || '',
-            currentCompany: data.currentCompany || '',
-            currentPosition: data.currentPosition || '',
-            linkedin: data.linkedin || '',
-            aboutMe: data.aboutMe || '',
-            skills: data.skills || [],
-            photo: data.photo || '',
-            profileCompleted: data.profileCompleted || false,
-          });
-        });
-        
-        setAlumni(alumniData);
-        setFilteredAlumni(alumniData);
-      } catch (error) {
-        console.error('Error fetching alumni:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchAlumni();
   }, []);
 

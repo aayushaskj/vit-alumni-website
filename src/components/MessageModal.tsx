@@ -88,6 +88,7 @@ const MessageModal: React.FC<MessageModalProps> = ({ isOpen, onClose, recipient 
     if (!user || !conversationId) return;
 
     try {
+    // Add better error handling for Firestore operations
       const conversationRef = doc(db, 'messages', conversationId);
       const conversationDoc = await getDoc(conversationRef);
       
@@ -121,7 +122,19 @@ const MessageModal: React.FC<MessageModalProps> = ({ isOpen, onClose, recipient 
         read: false
       };
 
-      const conversationRef = doc(db, 'messages', conversationId);
+      // Try to send message with error handling
+      try {
+        await addDoc(collection(db, 'messages'), messageData);
+        console.log('Message sent successfully');
+      } catch (firestoreError: any) {
+        console.error('Firestore permission error:', firestoreError);
+        
+        if (firestoreError.code === 'permission-denied') {
+          throw new Error('Unable to send message due to permission restrictions. Please check your Firebase configuration.');
+        } else {
+          throw firestoreError;
+        }
+      }
       const conversationDoc = await getDoc(conversationRef);
 
       if (conversationDoc.exists()) {
@@ -150,7 +163,7 @@ const MessageModal: React.FC<MessageModalProps> = ({ isOpen, onClose, recipient 
       setMessage('');
     } catch (error) {
       console.error('Error sending message:', error);
-      alert('Failed to send message. Please try again.');
+      alert(`Failed to send message: ${error.message || 'Please try again.'}`);
     } finally {
       setLoading(false);
     }
