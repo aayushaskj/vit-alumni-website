@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import AuthForm from '../components/AuthForm';
 import { useAuth } from '../context/AuthContext';
 
 const Login: React.FC = () => {
   const { user, loading } = useAuth();
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const location = useLocation();
+
+  console.log('Login page - User:', user?.email, 'Loading:', loading);
 
   // Show loading spinner while checking auth state
   if (loading) {
@@ -21,7 +24,9 @@ const Login: React.FC = () => {
 
   // Redirect if already authenticated
   if (user) {
-    return <Navigate to="/profile" replace />;
+    const from = location.state?.from?.pathname || '/profile';
+    console.log('User authenticated, redirecting to:', from);
+    return <Navigate to={from} replace />;
   }
 
   return (

@@ -94,7 +94,10 @@ const AuthForm: React.FC<AuthFormProps> = ({ mode, onToggleMode }) => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
+    console.log('Form submitted:', mode, formData.email);
+    
     if (!validateForm()) {
+      console.log('Form validation failed:', errors);
       return;
     }
 
@@ -102,31 +105,34 @@ const AuthForm: React.FC<AuthFormProps> = ({ mode, onToggleMode }) => {
 
     try {
       if (mode === 'login') {
+        console.log('Attempting login...');
         const { error } = await signIn(formData.email, formData.password);
         if (error) {
+          console.error('Login error:', error);
           setErrors({ submit: error.message });
         } else {
-          // Login successful, user will be redirected by the auth context
           console.log('Login successful');
         }
       } else {
+        console.log('Attempting signup...');
         const { error } = await signUp({
           fullName: formData.fullName,
           email: formData.email,
           phoneNumber: formData.phoneNumber,
           countryCode: formData.countryCode,
-          campus: formData.campus as any,
+          campus: formData.campus,
           password: formData.password,
         });
         
         if (error) {
+          console.error('Signup error:', error);
           setErrors({ submit: error.message });
         } else {
-          // Signup successful
           console.log('Signup successful');
         }
       }
     } catch (error) {
+      console.error('Unexpected error:', error);
       setErrors({ submit: 'An unexpected error occurred. Please try again.' });
     }
   };
@@ -156,7 +162,7 @@ const AuthForm: React.FC<AuthFormProps> = ({ mode, onToggleMode }) => {
         <form onSubmit={handleSubmit} className="space-y-6">
           {mode === 'register' && (
             <div>
-              <label htmlFor="fullName\" className="block text-sm font-medium text-neutral-700 mb-1">
+              <label htmlFor="fullName" className="block text-sm font-medium text-neutral-700 mb-1">
                 Full Name *
               </label>
               <div className="relative">

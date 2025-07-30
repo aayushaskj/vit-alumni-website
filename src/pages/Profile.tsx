@@ -135,7 +135,9 @@ const Profile: React.FC = () => {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <h2 className="text-2xl font-bold mb-4">Please log in to view your profile</h2>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto mb-4"></div>
+          <h2 className="text-2xl font-bold mb-4">Loading your profile...</h2>
+          <p className="text-neutral-600">Please wait while we load your information</p>
         </div>
       </div>
     );
@@ -190,7 +192,9 @@ const Profile: React.FC = () => {
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center bg-primary-100">
-                        <User size={48} className="text-primary-600" />
+                        <span className="text-2xl font-bold text-primary-600">
+                          {user.fullName ? user.fullName.charAt(0).toUpperCase() : 'U'}
+                        </span>
                       </div>
                     )}
                   </div>
@@ -256,7 +260,7 @@ const Profile: React.FC = () => {
                           placeholder="City"
                         />
                       ) : (
-                        <span>{user.city || 'City not specified'}</span>
+                        <span>{user.city || 'Location not specified'}</span>
                       )}
                     </div>
                     <div className="flex items-center gap-1">
@@ -271,7 +275,7 @@ const Profile: React.FC = () => {
                           placeholder="Year"
                         />
                       ) : (
-                        <span>VIT Class of {user.classOf || 'N/A'}</span>
+                        <span>{user.campus || 'VIT'} {user.classOf ? `Class of ${user.classOf}` : 'Alumni'}</span>
                       )}
                     </div>
                   </div>

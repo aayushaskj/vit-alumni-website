@@ -1,14 +1,14 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import type { User, Session } from '@supabase/supabase-js';
+import type { User } from '@supabase/supabase-js';
 
 interface UserProfile {
   id: string;
   email: string;
   fullName: string;
-  phoneNumber: string;
-  countryCode: string;
-  campus: string;
+  phoneNumber?: string;
+  countryCode?: string;
+  campus?: string;
   photo?: string;
   city?: string;
   classOf?: number;
@@ -27,8 +27,8 @@ interface UserProfile {
   education?: Array<{
     college: string;
     degree: string;
-    startYear: number;
-    endYear: number;
+    startYear: string;
+    endYear: string;
   }>;
   profileCompleted?: boolean;
 }
@@ -65,16 +65,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session?.user) {
-        loadUserProfile(session.user);
-      } else {
+    const getInitialSession = async () => {
+      try {
+        const { data: { session }, error } = await supabase.auth.getSession();
+        if (error) {
+          console.error('Error getting session:', error);
+          setLoading(false);
+          return;
+        }
+
+        if (session?.user) {
+          await loadUserProfile(session.user);
+        } else {
+          setLoading(false);
+        }
+      } catch (error) {
+        console.error('Error in getInitialSession:', error);
         setLoading(false);
       }
-    });
+    };
+
+    getInitialSession();
 
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      console.log('Auth state changed:', event, session?.user?.email);
+      
       if (session?.user) {
         await loadUserProfile(session.user);
       } else {
@@ -88,9 +104,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const loadUserProfile = async (authUser: User) => {
     try {
-      setLoading(true);
-
-      // Get user profile from alumni_profiles table
+      console.log('Loading profile for user:', authUser.email);
+      
+      // Try to get existing profile
       const { data: profileData, error } = await supabase
         .from('alumni_profiles')
         .select('*')
@@ -98,23 +114,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .single();
 
       if (error && error.code !== 'PGRST116') {
-        console.error('Error loading user profile:', error);
-        // Create basic user profile for auth user
+        console.error('Error loading profile:', error);
+        // Create basic profile from auth user
         const basicProfile: UserProfile = {
           id: authUser.id,
           email: authUser.email!,
-          fullName: authUser.user_metadata?.full_name || '',
-          phoneNumber: '',
-          countryCode: '+91',
-          campus: '',
+          fullName: authUser.user_metadata?.full_name || authUser.email!.split('@')[0],
           profileCompleted: false,
         };
         setUser(basicProfile);
+        setLoading(false);
         return;
       }
 
       if (profileData) {
-        // Map Supabase profile to UserProfile
+        // Map database profile to UserProfile
         const userProfile: UserProfile = {
           id: profileData.id,
           email: profileData.email,
@@ -136,30 +150,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           education: [],
           profileCompleted: profileData.is_verified || false,
         };
+        
+        console.log('Profile loaded successfully:', userProfile.email);
         setUser(userProfile);
       } else {
-        // No profile found, create basic profile
+        // No profile found, create basic one
         const basicProfile: UserProfile = {
           id: authUser.id,
           email: authUser.email!,
-          fullName: authUser.user_metadata?.full_name || '',
-          phoneNumber: '',
-          countryCode: '+91',
-          campus: '',
+          fullName: authUser.user_metadata?.full_name || authUser.email!.split('@')[0],
           profileCompleted: false,
         };
         setUser(basicProfile);
       }
     } catch (error) {
       console.error('Error in loadUserProfile:', error);
-      // Set basic user profile even on error
+      // Fallback to basic profile
       const basicProfile: UserProfile = {
         id: authUser.id,
         email: authUser.email!,
-        fullName: authUser.user_metadata?.full_name || '',
-        phoneNumber: '',
-        countryCode: '+91',
-        campus: '',
+        fullName: authUser.user_metadata?.full_name || authUser.email!.split('@')[0],
         profileCompleted: false,
       };
       setUser(basicProfile);
@@ -178,6 +188,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }) => {
     try {
       setLoading(true);
+      console.log('Signing up user:', userData.email);
       
       // Sign up with Supabase Auth
       const { data: authData, error: authError } = await supabase.auth.signUp({
@@ -190,9 +201,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       });
 
-      if (authError) throw authError;
+      if (authError) {
+        console.error('Auth signup error:', authError);
+        throw authError;
+      }
 
       if (authData.user) {
+        console.log('User created, creating profile...');
+        
         // Create profile in alumni_profiles table
         const { error: profileError } = await supabase
           .from('alumni_profiles')
@@ -203,21 +219,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             phone_number: userData.phoneNumber,
             country_code: userData.countryCode,
             campus: userData.campus,
-            batch_year: null,
-            degree: '',
-            department: '',
-            current_company: '',
-            current_position: '',
-            location: '',
-            bio: '',
-            linkedin_url: '',
-            profile_image_url: '',
             is_verified: false,
           });
 
         if (profileError) {
-          console.error('Error creating profile:', profileError);
+          console.error('Profile creation error:', profileError);
           // Don't throw error here as auth was successful
+        } else {
+          console.log('Profile created successfully');
         }
       }
 
@@ -237,14 +246,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signIn = async (email: string, password: string) => {
     try {
       setLoading(true);
+      console.log('Signing in user:', email);
       
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
 
-      if (error) throw error;
+      if (error) {
+        console.error('Sign in error:', error);
+        throw error;
+      }
 
+      console.log('Sign in successful:', data.user?.email);
       return { error: null };
     } catch (error: any) {
       console.error('Sign in error:', error);
@@ -270,7 +284,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return { error: { message: 'You must be logged in to update your profile.' } };
       }
 
-      // Map UserProfile fields to Supabase schema
+      console.log('Updating profile for user:', user.email);
+
+      // Map UserProfile fields to database schema
       const supabaseData: any = {};
       
       if (profileData.fullName !== undefined) supabaseData.full_name = profileData.fullName;
@@ -287,16 +303,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (profileData.aboutMe !== undefined) supabaseData.bio = profileData.aboutMe;
       if (profileData.profileCompleted !== undefined) supabaseData.is_verified = profileData.profileCompleted;
 
-      // Update Supabase profile
+      // Update or insert profile
       const { error } = await supabase
         .from('alumni_profiles')
-        .update(supabaseData)
-        .eq('id', user.id);
+        .upsert({
+          id: user.id,
+          email: user.email,
+          full_name: user.fullName,
+          ...supabaseData
+        });
 
-      if (error) throw error;
+      if (error) {
+        console.error('Profile update error:', error);
+        throw error;
+      }
 
       // Update local user state
       setUser(prev => prev ? { ...prev, ...profileData } : null);
+      console.log('Profile updated successfully');
 
       return { error: null };
     } catch (error: any) {
@@ -312,10 +336,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signOut = async () => {
     try {
       setLoading(true);
+      console.log('Signing out user');
+      
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
       
       setUser(null);
+      console.log('Sign out successful');
       window.location.href = '/';
     } catch (error) {
       console.error('Sign out error:', error);
