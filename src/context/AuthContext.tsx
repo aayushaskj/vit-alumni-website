@@ -95,7 +95,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .eq('id', authUser.id)
         .single();
 
-      if (error && error.code !== 'PGRST116') {
+      if (error) {
         console.error('Error loading user profile:', error);
         // Create basic user profile if it doesn't exist
         const basicProfile: UserProfile = {
@@ -135,6 +135,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     } catch (error) {
       console.error('Error in loadUserProfile:', error);
+      // Set basic user profile even on error to prevent infinite loading
+      const basicProfile: UserProfile = {
+        id: authUser.id,
+        email: authUser.email!,
+        fullName: authUser.user_metadata?.full_name || '',
+        phoneNumber: '',
+        countryCode: '+91',
+        campus: '',
+        profileCompleted: false,
+      };
+      setUser(basicProfile);
     } finally {
       setLoading(false);
     }

@@ -21,9 +21,6 @@ function App() {
     <AuthProvider>
       <Router>
         <Routes>
-          {/* Public routes */}
-          <Route path="/login" element={<Login />} />
-          
           {/* Routes with main layout */}
           <Route path="/" element={<MainLayout />}>
             <Route index element={<Home />} />
@@ -47,6 +44,9 @@ function App() {
             {/* 404 page */}
             <Route path="*" element={<NotFound />} />
           </Route>
+          
+          {/* Login route outside main layout */}
+          <Route path="/login" element={<Login />} />
         </Routes>
       </Router>
     </AuthProvider>

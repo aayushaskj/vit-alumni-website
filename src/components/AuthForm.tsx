@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { motion } from 'framer-motion';
 import { Eye, EyeOff, User, Mail, Phone, GraduationCap, AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { validateEmail, validatePhone, validatePassword, validateName, sanitizeInput } from '../utils/validation';
@@ -125,12 +124,7 @@ const AuthForm: React.FC<AuthFormProps> = ({ mode, onToggleMode }) => {
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5 }}
-      className="w-full max-w-md mx-auto"
-    >
+    <div className="w-full max-w-md mx-auto">
       <div className="bg-white rounded-lg shadow-lg p-8">
         <div className="text-center mb-8">
           <h2 className="text-3xl font-bold text-neutral-800">
@@ -348,7 +342,7 @@ const AuthForm: React.FC<AuthFormProps> = ({ mode, onToggleMode }) => {
           </p>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 };
 

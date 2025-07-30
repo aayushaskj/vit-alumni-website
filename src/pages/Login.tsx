@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import AuthForm from '../components/AuthForm';
 import { useAuth } from '../context/AuthContext';
 
@@ -24,12 +23,7 @@ const Login: React.FC = () => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary-50 to-secondary-50 flex items-center justify-center py-12 px-4">
       <div className="w-full max-w-md">
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="text-center mb-8"
-        >
+        <div className="text-center mb-8">
           <div className="flex justify-center mb-4">
             <div className="w-16 h-16 bg-primary-600 rounded-full flex items-center justify-center">
               <svg
@@ -50,19 +44,14 @@ const Login: React.FC = () => {
           </div>
           <h1 className="text-2xl font-bold text-neutral-800">VIT Alumni Association</h1>
           <p className="text-neutral-600">Connect with your alma mater</p>
-        </motion.div>
+        </div>
 
         <AuthForm 
           mode={authMode} 
           onToggleMode={() => setAuthMode(authMode === 'login' ? 'register' : 'login')} 
         />
 
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.5, delay: 0.3 }}
-          className="mt-8 text-center"
-        >
+        <div className="mt-8 text-center">
           <p className="text-sm text-neutral-500">
             By {authMode === 'register' ? 'creating an account' : 'signing in'}, you agree to our{' '}
             <a href="#" className="text-primary-600 hover:text-primary-700">
@@ -73,7 +62,7 @@ const Login: React.FC = () => {
               Privacy Policy
             </a>
           </p>
-        </motion.div>
+        </div>
       </div>
     </div>
   );
