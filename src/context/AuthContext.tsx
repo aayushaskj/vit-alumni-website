@@ -1,14 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { 
-  User,
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  signOut as firebaseSignOut,
-  onAuthStateChanged,
-  updateProfile
-} from 'firebase/auth';
-import { doc, setDoc, getDoc, updateDoc } from 'firebase/firestore';
-import { auth, db } from '../lib/firebase';
+import { supabase } from '../lib/supabase';
+import type { User, Session } from '@supabase/supabase-js';
 
 interface UserProfile {
   id: string;
@@ -72,99 +64,81 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      if (firebaseUser) {
-        try {
-          // Get additional user data from Firestore
-          const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
-          if (userDoc.exists()) {
-            const userData = userDoc.data();
-            setUser({
-              id: firebaseUser.uid,
-              email: firebaseUser.email!,
-              fullName: userData.fullName || firebaseUser.displayName || '',
-              phoneNumber: userData.phoneNumber || '',
-              countryCode: userData.countryCode || '+91',
-              campus: userData.campus || '',
-              photo: userData.photo || '',
-              city: userData.city || '',
-              classOf: userData.classOf || null,
-              department: userData.department || '',
-              currentCompany: userData.currentCompany || '',
-              currentPosition: userData.currentPosition || '',
-              linkedin: userData.linkedin || '',
-              aboutMe: userData.aboutMe || '',
-              skills: userData.skills || [],
-              resume: userData.resume || '',
-              workExperience: userData.workExperience || [],
-              education: userData.education || [],
-              profileCompleted: userData.profileCompleted || false,
-            });
-          } else {
-            // If document doesn't exist, create it with basic info
-            const initialUserData = {
-              id: firebaseUser.uid,
-              email: firebaseUser.email!,
-              fullName: firebaseUser.displayName || '',
-              phoneNumber: '',
-              countryCode: '+91',
-              campus: '',
-              photo: '',
-              city: '',
-              classOf: null,
-              department: '',
-              currentCompany: '',
-              currentPosition: '',
-              linkedin: '',
-              aboutMe: '',
-              skills: [],
-              resume: '',
-              workExperience: [],
-              education: [],
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-              profileCompleted: false,
-            };
-            
-            // Create the document
-            await setDoc(doc(db, 'users', firebaseUser.uid), initialUserData);
-            
-            // Set user state
-            setUser(initialUserData);
-          }
-        } catch (error) {
-          console.error('Error fetching/creating user document:', error);
-          // Fallback to basic Firebase user data
-          setUser({
-            id: firebaseUser.uid,
-            email: firebaseUser.email!,
-            fullName: firebaseUser.displayName || '',
-            phoneNumber: '',
-            countryCode: '+91',
-            campus: '',
-            photo: '',
-            city: '',
-            classOf: null,
-            department: '',
-            currentCompany: '',
-            currentPosition: '',
-            linkedin: '',
-            aboutMe: '',
-            skills: [],
-            resume: '',
-            workExperience: [],
-            education: [],
-            profileCompleted: false,
-          });
-        }
+    // Get initial session
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user) {
+        loadUserProfile(session.user);
       } else {
-        setUser(null);
+        setLoading(false);
       }
-      setLoading(false);
     });
 
-    return () => unsubscribe();
+    // Listen for auth changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (session?.user) {
+        await loadUserProfile(session.user);
+      } else {
+        setUser(null);
+        setLoading(false);
+      }
+    });
+
+    return () => subscription.unsubscribe();
   }, []);
+
+  const loadUserProfile = async (authUser: User) => {
+    try {
+      // Get user profile from alumni_profiles table
+      const { data: profileData, error } = await supabase
+        .from('alumni_profiles')
+        .select('*')
+        .eq('id', authUser.id)
+        .single();
+
+      if (error && error.code !== 'PGRST116') {
+        console.error('Error loading user profile:', error);
+        // Create basic user profile if it doesn't exist
+        const basicProfile: UserProfile = {
+          id: authUser.id,
+          email: authUser.email!,
+          fullName: authUser.user_metadata?.full_name || '',
+          phoneNumber: '',
+          countryCode: '+91',
+          campus: '',
+          profileCompleted: false,
+        };
+        setUser(basicProfile);
+      } else if (profileData) {
+        // Map Supabase profile to UserProfile
+        const userProfile: UserProfile = {
+          id: profileData.id,
+          email: profileData.email,
+          fullName: profileData.full_name,
+          phoneNumber: profileData.phone_number,
+          countryCode: profileData.country_code,
+          campus: profileData.campus,
+          photo: profileData.profile_image_url,
+          city: profileData.location,
+          classOf: profileData.batch_year,
+          department: profileData.department,
+          currentCompany: profileData.current_company,
+          currentPosition: profileData.current_position,
+          linkedin: profileData.linkedin_url,
+          aboutMe: profileData.bio,
+          skills: [], // Skills not in current schema
+          resume: '', // Resume not in current schema
+          workExperience: [], // Work experience not in current schema
+          education: [], // Education not in current schema
+          profileCompleted: profileData.is_verified,
+        };
+        setUser(userProfile);
+      }
+    } catch (error) {
+      console.error('Error in loadUserProfile:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const signUp = async (userData: {
     fullName: string;
@@ -177,42 +151,47 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       setLoading(true);
       
-      // Create user with Firebase Auth
-      const userCredential = await createUserWithEmailAndPassword(
-        auth, 
-        userData.email, 
-        userData.password
-      );
-      
-      // Update the user's display name
-      await updateProfile(userCredential.user, {
-        displayName: userData.fullName
+      // Sign up with Supabase Auth
+      const { data: authData, error: authError } = await supabase.auth.signUp({
+        email: userData.email,
+        password: userData.password,
+        options: {
+          data: {
+            full_name: userData.fullName,
+          }
+        }
       });
 
-      // Create initial user document in Firestore immediately
-      await setDoc(doc(db, 'users', userCredential.user.uid), {
-        id: userCredential.user.uid,
-        email: userData.email,
-        fullName: userData.fullName,
-        phoneNumber: userData.phoneNumber,
-        countryCode: userData.countryCode,
-        campus: userData.campus,
-        photo: '',
-        city: '',
-        classOf: null,
-        department: '',
-        currentCompany: '',
-        currentPosition: '',
-        linkedin: '',
-        aboutMe: '',
-        skills: [],
-        resume: '',
-        workExperience: [],
-        education: [],
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        profileCompleted: false,
-      });
+      if (authError) throw authError;
+
+      if (authData.user) {
+        // Create profile in alumni_profiles table
+        const { error: profileError } = await supabase
+          .from('alumni_profiles')
+          .insert({
+            id: authData.user.id,
+            full_name: userData.fullName,
+            email: userData.email,
+            phone_number: userData.phoneNumber,
+            country_code: userData.countryCode,
+            campus: userData.campus,
+            batch_year: null,
+            degree: '',
+            department: '',
+            current_company: '',
+            current_position: '',
+            location: '',
+            bio: '',
+            linkedin_url: '',
+            profile_image_url: '',
+            is_verified: false,
+          });
+
+        if (profileError) {
+          console.error('Error creating profile:', profileError);
+          // Don't throw error here as auth was successful
+        }
+      }
 
       return { error: null };
     } catch (error: any) {
@@ -230,30 +209,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signIn = async (email: string, password: string) => {
     try {
       setLoading(true);
-      console.log('Attempting to sign in with:', email);
-      await signInWithEmailAndPassword(auth, email, password);
-      console.log('Sign in successful');
+      
+      const { error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+
+      if (error) throw error;
+
       return { error: null };
     } catch (error: any) {
       console.error('Sign in error:', error);
-      console.error('Error code:', error.code);
-      console.error('Error message:', error.message);
       let errorMessage = 'Failed to sign in. Please try again.';
       
-      if (error.code === 'auth/user-not-found') {
-        errorMessage = 'No account found with this email address.';
-      } else if (error.code === 'auth/wrong-password') {
-        errorMessage = 'Incorrect password.';
-      } else if (error.code === 'auth/invalid-credential') {
+      if (error.message?.includes('Invalid login credentials')) {
         errorMessage = 'Invalid email or password. Please check your credentials.';
-      } else if (error.code === 'auth/invalid-email') {
-        errorMessage = 'Invalid email address.';
-      } else if (error.code === 'auth/too-many-requests') {
+      } else if (error.message?.includes('Email not confirmed')) {
+        errorMessage = 'Please check your email and click the confirmation link.';
+      } else if (error.message?.includes('Too many requests')) {
         errorMessage = 'Too many failed attempts. Please try again later.';
-      } else if (error.code === 'auth/network-request-failed') {
-        errorMessage = 'Network error. Please check your internet connection.';
-      } else if (error.code === 'auth/unauthorized-domain') {
-        errorMessage = 'This domain is not authorized for Firebase authentication. Please contact support.';
       }
       
       return { error: { message: errorMessage } };
@@ -268,11 +242,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return { error: { message: 'You must be logged in to update your profile.' } };
       }
 
-      // Update Firestore document
-      await updateDoc(doc(db, 'users', user.id), {
-        ...profileData,
-        updatedAt: new Date().toISOString(),
-      });
+      // Map UserProfile fields to Supabase schema
+      const supabaseData: any = {};
+      
+      if (profileData.fullName !== undefined) supabaseData.full_name = profileData.fullName;
+      if (profileData.phoneNumber !== undefined) supabaseData.phone_number = profileData.phoneNumber;
+      if (profileData.countryCode !== undefined) supabaseData.country_code = profileData.countryCode;
+      if (profileData.campus !== undefined) supabaseData.campus = profileData.campus;
+      if (profileData.photo !== undefined) supabaseData.profile_image_url = profileData.photo;
+      if (profileData.city !== undefined) supabaseData.location = profileData.city;
+      if (profileData.classOf !== undefined) supabaseData.batch_year = profileData.classOf;
+      if (profileData.department !== undefined) supabaseData.department = profileData.department;
+      if (profileData.currentCompany !== undefined) supabaseData.current_company = profileData.currentCompany;
+      if (profileData.currentPosition !== undefined) supabaseData.current_position = profileData.currentPosition;
+      if (profileData.linkedin !== undefined) supabaseData.linkedin_url = profileData.linkedin;
+      if (profileData.aboutMe !== undefined) supabaseData.bio = profileData.aboutMe;
+      if (profileData.profileCompleted !== undefined) supabaseData.is_verified = profileData.profileCompleted;
+
+      // Update Supabase profile
+      const { error } = await supabase
+        .from('alumni_profiles')
+        .update(supabaseData)
+        .eq('id', user.id);
+
+      if (error) throw error;
 
       // Update local user state
       setUser(prev => prev ? { ...prev, ...profileData } : null);
@@ -291,11 +284,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signOut = async () => {
     try {
       setLoading(true);
-      await firebaseSignOut(auth);
-      // Clear user state immediately
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      
       setUser(null);
-      // Show success message and reload
-      alert("You've been logged out!");
       window.location.reload();
     } catch (error) {
       console.error('Sign out error:', error);

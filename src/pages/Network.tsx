@@ -1,8 +1,26 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Filter, MapPin, Briefcase, GraduationCap, ChevronDown, Users, ChevronLeft, ChevronRight } from 'lucide-react';
-import { supabase, type AlumniProfile } from '../lib/supabase';
+import { supabase } from '../lib/supabase';
 import { motion } from 'framer-motion';
 import MessageModal from '../components/MessageModal';
+
+interface AlumniProfile {
+  id: string;
+  fullName: string;
+  email: string;
+  phoneNumber: string;
+  campus: string;
+  classOf: number;
+  city: string;
+  department: string;
+  currentCompany: string;
+  currentPosition: string;
+  linkedin: string;
+  aboutMe: string;
+  skills: string[];
+  photo: string;
+  profileCompleted: boolean;
+}
 
 const Network: React.FC = () => {
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -89,20 +107,20 @@ const Network: React.FC = () => {
 
       const alumniData: AlumniProfile[] = (data || []).map(profile => ({
         id: profile.id,
-        fullName: profile.full_name,
+        fullName: profile.full_name || 'Unknown User',
         email: profile.email,
-        phoneNumber: profile.phone_number,
+        phoneNumber: profile.phone_number || '',
         campus: profile.campus,
-        classOf: profile.batch_year,
-        city: profile.location,
-        department: profile.department,
-        currentCompany: profile.current_company,
-        currentPosition: profile.current_position,
-        linkedin: profile.linkedin_url,
-        aboutMe: profile.bio,
+        classOf: profile.batch_year || 0,
+        city: profile.location || '',
+        department: profile.department || '',
+        currentCompany: profile.current_company || '',
+        currentPosition: profile.current_position || '',
+        linkedin: profile.linkedin_url || '',
+        aboutMe: profile.bio || '',
         skills: [], // Skills not in current schema
-        photo: profile.profile_image_url,
-        profileCompleted: profile.is_verified
+        photo: profile.profile_image_url || '',
+        profileCompleted: profile.is_verified || false
       }));
       
       setAlumni(alumniData);
@@ -114,7 +132,6 @@ const Network: React.FC = () => {
     }
   };
 
-  // Fetch alumni from Firebase
   useEffect(() => {
     fetchAlumni();
   }, []);

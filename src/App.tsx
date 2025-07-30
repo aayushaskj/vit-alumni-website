@@ -15,7 +15,6 @@ import AlumniMap from './pages/AlumniMap';
 import Offers from './pages/Offers';
 import Profile from './pages/Profile';
 import NotFound from './pages/NotFound';
-import DevTools from './components/DevTools';
 
 function App() {
   return (
@@ -50,7 +49,6 @@ function App() {
           </Route>
         </Routes>
       </Router>
-      <DevTools />
     </AuthProvider>
   );
 }
