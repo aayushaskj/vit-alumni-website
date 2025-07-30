@@ -1,43 +1,28 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { MessageSquare, User, Circle, Search, Filter } from 'lucide-react';
+import { MessageSquare, User, Circle, Search } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { 
-  collection, 
-  query, 
-  where, 
-  onSnapshot, 
-  doc, 
-  getDoc,
-  orderBy
-} from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { supabase, type Message, type Conversation, type AlumniProfile } from '../lib/supabase';
 import MessageModal from './MessageModal';
 
-interface Message {
-  senderId: string;
-  text: string;
-  timestamp: any;
-  read: boolean;
-}
-
-interface ConversationData {
+interface ConversationWithDetails {
   id: string;
-  participants: string[];
-  messages: Message[];
-  lastMessage?: Message;
-  updatedAt: any;
+  participant_1: string;
+  participant_2: string;
+  created_at: string;
+  updated_at: string;
   otherUser: {
     id: string;
     fullName: string;
     photo?: string;
   };
+  lastMessage?: Message;
   unreadCount: number;
 }
 
 const MessagesInbox: React.FC = () => {
   const { user } = useAuth();
-  const [conversations, setConversations] = useState<ConversationData[]>([]);
+  const [conversations, setConversations] = useState<ConversationWithDetails[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterUnread, setFilterUnread] = useState(false);
@@ -50,99 +35,131 @@ const MessagesInbox: React.FC = () => {
   useEffect(() => {
     if (!user) return;
 
-    const fetchConversations = () => {
-      try {
-        const q = query(
-          collection(db, 'messages'),
-          where('participants', 'array-contains', user.id),
-          orderBy('updatedAt', 'desc')
-        );
-
-        const unsubscribe = onSnapshot(q, 
-          async (snapshot) => {
-            const conversationPromises = snapshot.docs.map(async (docSnapshot) => {
-              const data = docSnapshot.data();
-              const otherUserId = data.participants.find((id: string) => id !== user.id);
-              
-              // Get other user's profile
-              let otherUser = {
-                id: otherUserId,
-                fullName: 'Unknown User',
-                photo: ''
-              };
-
-              try {
-                const userDoc = await getDoc(doc(db, 'users', otherUserId));
-                if (userDoc.exists()) {
-                  const userData = userDoc.data();
-                  otherUser = {
-                    id: otherUserId,
-                    fullName: userData.fullName || 'Unknown User',
-                    photo: userData.photo || ''
-                  };
-                }
-              } catch (error) {
-                console.error('Error fetching user data:', error);
-              }
-
-              // Count unread messages
-              const unreadCount = data.messages?.filter(
-                (msg: Message) => msg.senderId !== user.id && !msg.read
-              ).length || 0;
-
-              return {
-                id: docSnapshot.id,
-                participants: data.participants,
-                messages: data.messages || [],
-                lastMessage: data.lastMessage,
-                updatedAt: data.updatedAt,
-                otherUser,
-                unreadCount
-              };
-            });
-
-            const conversationsData = await Promise.all(conversationPromises);
-            
-            // Sort by last message timestamp
-            conversationsData.sort((a, b) => {
-              const aTime = a.lastMessage?.timestamp?.toMillis?.() || 0;
-              const bTime = b.lastMessage?.timestamp?.toMillis?.() || 0;
-              return bTime - aTime;
-            });
-
-            setConversations(conversationsData);
-            setLoading(false);
-          },
-          (error) => {
-            console.error('Error fetching conversations:', error);
-            if (error.code === 'permission-denied') {
-              console.log('Permission denied for messages collection');
-              setConversations([]);
-            }
-            setLoading(false);
-          }
-        );
-
-        return unsubscribe;
-      } catch (error: any) {
-        console.error('Error setting up conversation listener:', error);
-        setLoading(false);
-        if (error.code === 'permission-denied') {
-          console.log('Permission denied - unable to access messages');
-          setConversations([]);
-        }
-        return () => {};
-      }
-    };
-
-    const unsubscribe = fetchConversations();
-    
-    return () => {
-      if (typeof unsubscribe === 'function') {
-        unsubscribe();
-      }
-    };
+    loadConversations();
+    subscribeToConversations();
   }, [user]);
+
+  const loadConversations = async () => {
+    if (!user) return;
+
+    try {
+      setLoading(true);
+
+      // Get conversations where user is a participant
+      const { data: conversationsData, error: conversationsError } = await supabase
+        .from('conversations')
+        .select('*')
+        .or(`participant_1.eq.${user.id},participant_2.eq.${user.id}`)
+        .order('updated_at', { ascending: false });
+
+      if (conversationsError) throw conversationsError;
+
+      if (!conversationsData || conversationsData.length === 0) {
+        setConversations([]);
+        setLoading(false);
+        return;
+      }
+
+      // Get other participants' details and last messages
+      const conversationsWithDetails = await Promise.all(
+        conversationsData.map(async (conv) => {
+          const otherUserId = conv.participant_1 === user.id ? conv.participant_2 : conv.participant_1;
+          
+          // Get other user's profile
+          const { data: otherUserData, error: userError } = await supabase
+            .from('alumni_profiles')
+            .select('id, full_name, profile_image_url')
+            .eq('id', otherUserId)
+            .single();
+
+          let otherUser = {
+            id: otherUserId,
+            fullName: 'Unknown User',
+            photo: ''
+          };
+
+          if (!userError && otherUserData) {
+            otherUser = {
+              id: otherUserData.id,
+              fullName: otherUserData.full_name,
+              photo: otherUserData.profile_image_url || ''
+            };
+          }
+
+          // Get last message
+          const { data: lastMessageData } = await supabase
+            .from('messages')
+            .select('*')
+            .eq('conversation_id', conv.id)
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .single();
+
+          // Count unread messages
+          const { count: unreadCount } = await supabase
+            .from('messages')
+            .select('*', { count: 'exact', head: true })
+            .eq('conversation_id', conv.id)
+            .neq('sender_id', user.id)
+            .eq('is_read', false);
+
+          return {
+            ...conv,
+            otherUser,
+            lastMessage: lastMessageData || undefined,
+            unreadCount: unreadCount || 0
+          };
+        })
+      );
+
+      setConversations(conversationsWithDetails);
+    } catch (error) {
+      console.error('Error loading conversations:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const subscribeToConversations = () => {
+    if (!user) return;
+
+    const subscription = supabase
+      .channel('conversations-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'conversations',
+          filter: `participant_1=eq.${user.id}`
+        },
+        () => loadConversations()
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'conversations',
+          filter: `participant_2=eq.${user.id}`
+        },
+        () => loadConversations()
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'messages'
+        },
+        () => loadConversations()
+      )
+      .subscribe();
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  };
 
   // Filter conversations based on search and unread filter
   const filteredConversations = conversations.filter(conversation => {
@@ -154,10 +171,8 @@ const MessagesInbox: React.FC = () => {
     return matchesSearch && matchesUnreadFilter;
   });
 
-  const formatTime = (timestamp: any) => {
-    if (!timestamp) return '';
-    
-    const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
+  const formatTime = (timestamp: string) => {
+    const date = new Date(timestamp);
     const now = new Date();
     const diff = now.getTime() - date.getTime();
     
@@ -226,12 +241,7 @@ const MessagesInbox: React.FC = () => {
         </div>
 
         <div className="divide-y divide-neutral-200">
-          {loading ? (
-            <div className="p-8 text-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600 mx-auto mb-4"></div>
-              <p className="text-neutral-600">Loading conversations...</p>
-            </div>
-          ) : filteredConversations.length === 0 ? (
+          {filteredConversations.length === 0 ? (
             <div className="p-8 text-center">
               <MessageSquare size={48} className="mx-auto mb-4 text-neutral-300" />
               <h3 className="text-lg font-semibold mb-2">
@@ -299,7 +309,7 @@ const MessagesInbox: React.FC = () => {
                       <span className={`text-xs flex-shrink-0 ${
                         conversation.unreadCount > 0 ? 'text-neutral-600 font-medium' : 'text-neutral-500'
                       }`}>
-                        {formatTime(conversation.lastMessage?.timestamp)}
+                        {conversation.lastMessage ? formatTime(conversation.lastMessage.created_at) : formatTime(conversation.created_at)}
                       </span>
                     </div>
                     
@@ -307,8 +317,8 @@ const MessagesInbox: React.FC = () => {
                       <p className={`text-sm truncate ${
                         conversation.unreadCount > 0 ? 'text-neutral-900 font-semibold' : 'text-neutral-500'
                       }`}>
-                        {conversation.lastMessage?.senderId === user?.id && 'You: '}
-                        {conversation.lastMessage?.text || 'No messages yet'}
+                        {conversation.lastMessage?.sender_id === user?.id && 'You: '}
+                        {conversation.lastMessage?.content || 'No messages yet'}
                       </p>
                       {conversation.unreadCount > 0 && (
                         <Circle size={8} className="text-red-500 fill-current flex-shrink-0 ml-2" />

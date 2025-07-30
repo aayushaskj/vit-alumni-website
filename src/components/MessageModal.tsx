@@ -1,34 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Send, User } from 'lucide-react';
+import { X, Send, User, MessageSquare } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { 
-  collection, 
-  doc, 
-  setDoc, 
-  getDoc, 
-  onSnapshot, 
-  updateDoc, 
-  arrayUnion, 
-  serverTimestamp,
-  query,
-  orderBy 
-} from 'firebase/firestore';
-import { db } from '../lib/firebase';
-
-interface Message {
-  senderId: string;
-  text: string;
-  timestamp: any;
-  read: boolean;
-}
-
-interface Conversation {
-  participants: string[];
-  messages: Message[];
-  lastMessage?: Message;
-  updatedAt: any;
-}
+import { supabase, type Message, type Conversation } from '../lib/supabase';
 
 interface MessageModalProps {
   isOpen: boolean;
@@ -46,65 +20,150 @@ const MessageModal: React.FC<MessageModalProps> = ({ isOpen, onClose, recipient 
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
   const [conversationLoading, setConversationLoading] = useState(true);
+  const [conversationId, setConversationId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-
-  // Generate conversation ID by sorting UIDs alphabetically
-  const conversationId = user && recipient.id 
-    ? [user.id, recipient.id].sort().join('_')
-    : '';
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
   useEffect(() => {
-    if (!isOpen || !conversationId) return;
+    if (!isOpen || !user || !recipient.id) return;
 
-    setConversationLoading(true);
-    
-    // Listen to conversation changes
-    const conversationRef = doc(db, 'messages', conversationId);
-    const unsubscribe = onSnapshot(conversationRef, (doc) => {
-      if (doc.exists()) {
-        const data = doc.data() as Conversation;
-        setMessages(data.messages || []);
-        
-        // Mark messages as read for current user
-        markMessagesAsRead();
-      } else {
-        setMessages([]);
-      }
-      setConversationLoading(false);
-    });
+    loadOrCreateConversation();
+  }, [isOpen, user, recipient.id]);
 
-    return () => unsubscribe();
-  }, [isOpen, conversationId]);
+  useEffect(() => {
+    if (conversationId) {
+      loadMessages();
+      subscribeToMessages();
+    }
+  }, [conversationId]);
 
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
 
-  const markMessagesAsRead = async () => {
-    if (!user || !conversationId) return;
+  const loadOrCreateConversation = async () => {
+    if (!user) return;
 
     try {
-    // Add better error handling for Firestore operations
-      const conversationRef = doc(db, 'messages', conversationId);
-      const conversationDoc = await getDoc(conversationRef);
+      setConversationLoading(true);
       
-      if (conversationDoc.exists()) {
-        const data = conversationDoc.data() as Conversation;
-        const updatedMessages = data.messages.map(msg => 
-          msg.senderId !== user.id ? { ...msg, read: true } : msg
-        );
-        
-        await updateDoc(conversationRef, {
-          messages: updatedMessages,
-          updatedAt: serverTimestamp()
-        });
+      // Order participants consistently (smaller UUID first)
+      const [participant1, participant2] = [user.id, recipient.id].sort();
+
+      // Try to find existing conversation
+      const { data: existingConversation, error: findError } = await supabase
+        .from('conversations')
+        .select('*')
+        .eq('participant_1', participant1)
+        .eq('participant_2', participant2)
+        .single();
+
+      if (findError && findError.code !== 'PGRST116') {
+        throw findError;
+      }
+
+      if (existingConversation) {
+        setConversationId(existingConversation.id);
+      } else {
+        // Create new conversation
+        const { data: newConversation, error: createError } = await supabase
+          .from('conversations')
+          .insert({
+            participant_1: participant1,
+            participant_2: participant2
+          })
+          .select()
+          .single();
+
+        if (createError) throw createError;
+        setConversationId(newConversation.id);
       }
     } catch (error) {
+      console.error('Error loading/creating conversation:', error);
+    } finally {
+      setConversationLoading(false);
+    }
+  };
+
+  const loadMessages = async () => {
+    if (!conversationId) return;
+
+    try {
+      const { data, error } = await supabase
+        .from('messages')
+        .select('*')
+        .eq('conversation_id', conversationId)
+        .order('created_at', { ascending: true });
+
+      if (error) throw error;
+      setMessages(data || []);
+
+      // Mark messages as read
+      await markMessagesAsRead();
+    } catch (error) {
+      console.error('Error loading messages:', error);
+    }
+  };
+
+  const subscribeToMessages = () => {
+    if (!conversationId) return;
+
+    const subscription = supabase
+      .channel(`messages:${conversationId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'messages',
+          filter: `conversation_id=eq.${conversationId}`
+        },
+        (payload) => {
+          const newMessage = payload.new as Message;
+          setMessages(prev => [...prev, newMessage]);
+          
+          // Mark as read if not from current user
+          if (newMessage.sender_id !== user?.id) {
+            markMessageAsRead(newMessage.id);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  };
+
+  const markMessagesAsRead = async () => {
+    if (!conversationId || !user) return;
+
+    try {
+      await supabase
+        .from('messages')
+        .update({ is_read: true })
+        .eq('conversation_id', conversationId)
+        .neq('sender_id', user.id)
+        .eq('is_read', false);
+    } catch (error) {
       console.error('Error marking messages as read:', error);
+    }
+  };
+
+  const markMessageAsRead = async (messageId: string) => {
+    if (!user) return;
+
+    try {
+      await supabase
+        .from('messages')
+        .update({ is_read: true })
+        .eq('id', messageId)
+        .neq('sender_id', user.id);
+    } catch (error) {
+      console.error('Error marking message as read:', error);
     }
   };
 
@@ -115,64 +174,26 @@ const MessageModal: React.FC<MessageModalProps> = ({ isOpen, onClose, recipient 
     setLoading(true);
     
     try {
-      const newMessage: Message = {
-        senderId: user.id,
-        text: message.trim(),
-        timestamp: new Date(),
-        read: false
-      };
-
-      // Try to send message with error handling
-      try {
-        await addDoc(collection(db, 'messages'), messageData);
-        console.log('Message sent successfully');
-      } catch (firestoreError: any) {
-        console.error('Firestore permission error:', firestoreError);
-        
-        if (firestoreError.code === 'permission-denied') {
-          throw new Error('Unable to send message due to permission restrictions. Please check your Firebase configuration.');
-        } else {
-          throw firestoreError;
-        }
-      }
-      const conversationDoc = await getDoc(conversationRef);
-
-      if (conversationDoc.exists()) {
-        // Update existing conversation
-        await updateDoc(conversationRef, {
-          messages: arrayUnion(newMessage),
-          lastMessage: newMessage,
-          updatedAt: serverTimestamp()
+      const { error } = await supabase
+        .from('messages')
+        .insert({
+          conversation_id: conversationId,
+          sender_id: user.id,
+          content: message.trim()
         });
-      } else {
-        // First create the document with empty messages array
-        await setDoc(conversationRef, {
-          participants: [user.id, recipient.id],
-          messages: [],
-          updatedAt: serverTimestamp()
-        });
-        
-        // Then add the first message using arrayUnion
-        await updateDoc(conversationRef, {
-          messages: arrayUnion(newMessage),
-          lastMessage: newMessage,
-          updatedAt: serverTimestamp()
-        });
-      }
 
+      if (error) throw error;
       setMessage('');
     } catch (error) {
       console.error('Error sending message:', error);
-      alert(`Failed to send message: ${error.message || 'Please try again.'}`);
+      alert('Failed to send message. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  const formatTime = (timestamp: any) => {
-    if (!timestamp) return '';
-    
-    const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
+  const formatTime = (timestamp: string) => {
+    const date = new Date(timestamp);
     const now = new Date();
     const diff = now.getTime() - date.getTime();
     
@@ -238,26 +259,26 @@ const MessageModal: React.FC<MessageModalProps> = ({ isOpen, onClose, recipient 
                 </div>
               </div>
             ) : (
-              messages.map((msg, index) => (
+              messages.map((msg) => (
                 <div
-                  key={index}
-                  className={`flex ${msg.senderId === user?.id ? 'justify-end' : 'justify-start'} mb-2`}
+                  key={msg.id}
+                  className={`flex ${msg.sender_id === user?.id ? 'justify-end' : 'justify-start'} mb-2`}
                 >
                   <div
                     className={`max-w-xs px-4 py-2 rounded-lg shadow-sm ${
-                      msg.senderId === user?.id
+                      msg.sender_id === user?.id
                         ? 'bg-primary-600 text-white rounded-br-sm'
                         : 'bg-white text-neutral-800 border border-neutral-200 rounded-bl-sm'
                     }`}
                   >
-                    <p className="text-sm leading-relaxed">{msg.text}</p>
+                    <p className="text-sm leading-relaxed">{msg.content}</p>
                     <p className={`text-xs mt-1 ${
-                      msg.senderId === user?.id ? 'text-primary-100' : 'text-neutral-400'
+                      msg.sender_id === user?.id ? 'text-primary-100' : 'text-neutral-400'
                     }`}>
-                      {formatTime(msg.timestamp)}
-                      {msg.senderId === user?.id && (
+                      {formatTime(msg.created_at)}
+                      {msg.sender_id === user?.id && (
                         <span className="ml-1">
-                          {msg.read ? '✓✓' : '✓'}
+                          {msg.is_read ? '✓✓' : '✓'}
                         </span>
                       )}
                     </p>

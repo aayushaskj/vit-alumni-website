@@ -1,27 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Filter, MapPin, Briefcase, GraduationCap, ChevronDown, Users, ChevronLeft, ChevronRight } from 'lucide-react';
-import { collection, getDocs, query, where, orderBy, onSnapshot } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { supabase, type AlumniProfile } from '../lib/supabase';
 import { motion } from 'framer-motion';
 import MessageModal from '../components/MessageModal';
-
-interface AlumniProfile {
-  id: string;
-  fullName: string;
-  email: string;
-  phoneNumber: string;
-  campus: string;
-  classOf: number;
-  city: string;
-  department: string;
-  currentCompany: string;
-  currentPosition: string;
-  linkedin?: string;
-  aboutMe?: string;
-  skills?: string[];
-  photo?: string;
-  profileCompleted: boolean;
-}
 
 const Network: React.FC = () => {
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -93,39 +74,36 @@ const Network: React.FC = () => {
     return cityToCountry[city] || 'Others';
   };
 
-  // Add error handling for Firestore operations
+  // Fetch alumni from Supabase
   const fetchAlumni = async () => {
     try {
       setLoading(true);
-      const q = query(
-        collection(db, 'users'),
-        where('profileCompleted', '==', true),
-        orderBy('fullName')
-      );
-      
-      const querySnapshot = await getDocs(q);
-      const alumniData: AlumniProfile[] = [];
-      
-      querySnapshot.forEach((doc) => {
-        const data = doc.data();
-        alumniData.push({
-          id: doc.id,
-          fullName: data.fullName || '',
-          email: data.email || '',
-          phoneNumber: data.phoneNumber || '',
-          campus: data.campus || '',
-          classOf: data.classOf || 0,
-          city: data.city || '',
-          department: data.department || '',
-          currentCompany: data.currentCompany || '',
-          currentPosition: data.currentPosition || '',
-          linkedin: data.linkedin || '',
-          aboutMe: data.aboutMe || '',
-          skills: data.skills || [],
-          photo: data.photo || '',
-          profileCompleted: data.profileCompleted || false,
-        });
-      });
+
+      const { data, error } = await supabase
+        .from('alumni_profiles')
+        .select('*')
+        .eq('is_verified', true)
+        .order('full_name');
+
+      if (error) throw error;
+
+      const alumniData: AlumniProfile[] = (data || []).map(profile => ({
+        id: profile.id,
+        fullName: profile.full_name,
+        email: profile.email,
+        phoneNumber: profile.phone_number,
+        campus: profile.campus,
+        classOf: profile.batch_year,
+        city: profile.location,
+        department: profile.department,
+        currentCompany: profile.current_company,
+        currentPosition: profile.current_position,
+        linkedin: profile.linkedin_url,
+        aboutMe: profile.bio,
+        skills: [], // Skills not in current schema
+        photo: profile.profile_image_url,
+        profileCompleted: profile.is_verified
+      }));
       
       setAlumni(alumniData);
       setFilteredAlumni(alumniData);
@@ -158,7 +136,7 @@ const Network: React.FC = () => {
 
     // Apply filters
     if (filters.yearOfGraduation) {
-      filtered = filtered.filter(person => person.classOf.toString() === filters.yearOfGraduation);
+      filtered = filtered.filter(person => person.classOf?.toString() === filters.yearOfGraduation);
     }
     
     if (filters.department && filters.department !== 'Others') {
@@ -214,7 +192,7 @@ const Network: React.FC = () => {
   const openMessageModal = (alumnus: AlumniProfile) => {
     setSelectedRecipient({
       id: alumnus.id,
-      fullName: alumnus.fullName,
+      fullName: alumnus.fullName || 'Unknown User',
       photo: alumnus.photo
     });
   };
@@ -389,30 +367,30 @@ const Network: React.FC = () => {
                       <div className="flex items-center gap-2">
                         <Briefcase size={16} className="text-neutral-500 flex-shrink-0" />
                         <p className="text-neutral-700 text-sm truncate">
-                          {person.currentPosition} at {person.currentCompany}
+                          {person.currentPosition || 'Position'} at {person.currentCompany || 'Company'}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
                         <MapPin size={16} className="text-neutral-500 flex-shrink-0" />
-                        <p className="text-neutral-700 text-sm">{person.city}</p>
+                        <p className="text-neutral-700 text-sm">{person.city || 'Location'}</p>
                       </div>
                       <div className="flex items-center gap-2">
                         <GraduationCap size={16} className="text-neutral-500 flex-shrink-0" />
-                        <p className="text-neutral-700 text-sm">{person.department}</p>
+                        <p className="text-neutral-700 text-sm">{person.department || 'Department'}</p>
                       </div>
                     </div>
 
                     {person.skills && person.skills.length > 0 && (
                       <div className="mt-4">
                         <div className="flex flex-wrap gap-1">
-                          {person.skills.slice(0, 3).map((skill, index) => (
+                          {person.skills?.slice(0, 3).map((skill, index) => (
                             <span key={index} className="px-2 py-1 bg-neutral-100 text-neutral-700 text-xs rounded-full">
                               {skill}
                             </span>
                           ))}
-                          {person.skills.length > 3 && (
+                          {person.skills && person.skills.length > 3 && (
                             <span className="px-2 py-1 bg-neutral-100 text-neutral-500 text-xs rounded-full">
-                              +{person.skills.length - 3} more
+                              +{person.skills?.length - 3} more
                             </span>
                           )}
                         </div>
