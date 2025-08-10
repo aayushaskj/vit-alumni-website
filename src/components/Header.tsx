@@ -28,13 +28,13 @@ const Header: React.FC = () => {
   ];
 
   return (
-    <header className="bg-white shadow-sm sticky top-0 z-50">
+    <header className="shadow-sm sticky top-0 z-50" style={{ backgroundColor: '#0A2A5E' }}>
       <div className="container-custom">
         <div className="flex items-center justify-between h-16 md:h-20">
           <Link to="/" className="flex items-center space-x-3">
             <Logo />
             <div className="hidden md:block">
-              <span className="text-xl font-bold text-neutral-800">VIT Alumni Association</span>
+              <span className="text-xl font-bold text-white">VIT Alumni Association</span>
             </div>
           </Link>
 
@@ -44,7 +44,7 @@ const Header: React.FC = () => {
               <Link
                 key={item.name}
                 to={item.href}
-                className="text-neutral-700 hover:text-primary-600 font-medium transition-colors duration-200"
+                className="text-white hover:text-secondary-500 font-medium transition-colors duration-200"
               >
                 {item.name}
               </Link>
@@ -57,12 +57,12 @@ const Header: React.FC = () => {
               <div className="relative">
                 <button
                   onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
-                  className="flex items-center space-x-2 p-2 rounded-full hover:bg-neutral-100 transition-colors duration-200"
+                  className="flex items-center space-x-2 p-2 rounded-full hover:bg-primary-700 transition-colors duration-200"
                 >
-                  <div className="w-8 h-8 bg-primary-600 rounded-full flex items-center justify-center">
+                  <div className="w-8 h-8 bg-secondary-500 rounded-full flex items-center justify-center">
                     <User size={16} className="text-white" />
                   </div>
-                  <span className="hidden md:block text-neutral-700 font-medium">
+                  <span className="hidden md:block text-white font-medium">
                     {user.fullName || user.email}
                   </span>
                 </button>
@@ -77,14 +77,16 @@ const Header: React.FC = () => {
                     >
                       <Link
                         to="/profile"
-                        className="block px-4 py-2 text-neutral-700 hover:bg-neutral-100 transition-colors duration-200"
+                        className="block px-4 py-2 hover:bg-neutral-100 transition-colors duration-200"
+                        style={{ color: '#0A2A5E' }}
                         onClick={() => setIsProfileMenuOpen(false)}
                       >
                         My Profile
                       </Link>
                       <button
                         onClick={handleSignOut}
-                        className="w-full text-left px-4 py-2 text-neutral-700 hover:bg-neutral-100 transition-colors duration-200 flex items-center"
+                        className="w-full text-left px-4 py-2 hover:bg-neutral-100 transition-colors duration-200 flex items-center"
+                        style={{ color: '#0A2A5E' }}
                       >
                         <LogOut size={16} className="mr-2" />
                         Sign Out
@@ -97,7 +99,7 @@ const Header: React.FC = () => {
               <div className="hidden md:flex items-center space-x-4">
                 <Link
                   to="/login"
-                  className="text-neutral-700 hover:text-primary-600 font-medium transition-colors duration-200"
+                  className="text-white hover:text-secondary-500 font-medium transition-colors duration-200"
                 >
                   Sign In
                 </Link>
@@ -113,7 +115,7 @@ const Header: React.FC = () => {
             {/* Mobile Menu Button */}
             <button
               onClick={() => setIsMenuOpen(!isMenuOpen)}
-              className="lg:hidden p-2 rounded-md hover:bg-neutral-100 transition-colors duration-200"
+              className="lg:hidden p-2 rounded-md hover:bg-primary-700 transition-colors duration-200 text-white"
             >
               {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
             </button>
@@ -134,14 +136,14 @@ const Header: React.FC = () => {
                   <Link
                     key={item.name}
                     to={item.href}
-                    className="block px-4 py-2 text-neutral-700 hover:text-primary-600 hover:bg-neutral-50 rounded-md transition-colors duration-200"
+                    className="block px-4 py-2 text-white hover:text-secondary-500 hover:bg-primary-700 rounded-md transition-colors duration-200"
                     onClick={() => setIsMenuOpen(false)}
                   >
                     {item.name}
                   </Link>
                 ))}
                 {!user && (
-                  <div className="px-4 pt-4 border-t border-neutral-200 space-y-2">
+                  <div className="px-4 pt-4 border-t border-primary-700 space-y-2">
                     <Link
                       to="/login"
                       className="block w-full text-center btn btn-outline"

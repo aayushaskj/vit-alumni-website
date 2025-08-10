@@ -5,7 +5,7 @@ import Logo from './Logo';
 
 const Footer: React.FC = () => {
   return (
-    <footer className="bg-neutral-800 text-white pt-16 pb-8">
+    <footer className="text-white pt-16 pb-8" style={{ backgroundColor: '#082149' }}>
       <div className="container-custom">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
           <div className="space-y-4">
@@ -20,13 +20,13 @@ const Footer: React.FC = () => {
               <a href="#" className="p-2 bg-neutral-700 rounded-full hover:bg-primary-600 transition-colors duration-200">
                 <Facebook size={16} />
               </a>
-              <a href="#" className="p-2 bg-neutral-700 rounded-full hover:bg-primary-600 transition-colors duration-200">
+              <a href="#" className="p-2 bg-neutral-700 rounded-full hover:bg-secondary-500 transition-colors duration-200">
                 <Twitter size={16} />
               </a>
-              <a href="#" className="p-2 bg-neutral-700 rounded-full hover:bg-primary-600 transition-colors duration-200">
+              <a href="#" className="p-2 bg-neutral-700 rounded-full hover:bg-secondary-500 transition-colors duration-200">
                 <Linkedin size={16} />
               </a>
-              <a href="#" className="p-2 bg-neutral-700 rounded-full hover:bg-primary-600 transition-colors duration-200">
+              <a href="#" className="p-2 bg-neutral-700 rounded-full hover:bg-secondary-500 transition-colors duration-200">
                 <Instagram size={16} />
               </a>
             </div>
@@ -64,11 +64,11 @@ const Footer: React.FC = () => {
                 <span className="text-neutral-300">VIT University, Vellore - 632014, Tamil Nadu, India</span>
               </li>
               <li className="flex items-center">
-                <Phone size={18} className="mr-2 text-primary-500" />
+                <Phone size={18} className="mr-2 text-secondary-500" />
                 <span className="text-neutral-300">+91 416 220 2020</span>
               </li>
               <li className="flex items-center">
-                <Mail size={18} className="mr-2 text-primary-500" />
+                <Mail size={18} className="mr-2 text-secondary-500" />
                 <span className="text-neutral-300">alumni@vit.ac.in</span>
               </li>
             </ul>

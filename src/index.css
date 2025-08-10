@@ -5,27 +5,27 @@
 @tailwind utilities;
 
 :root {
-  --primary-50: #fef2f2;
-  --primary-100: #fee2e2;
-  --primary-200: #fecaca;
-  --primary-300: #fca5a5;
-  --primary-400: #f87171;
-  --primary-500: #ef4444;
-  --primary-600: #dc2626;
-  --primary-700: #b91c1c;
-  --primary-800: #991b1b;
-  --primary-900: #7f1d1d;
+  --primary-50: #f0f4ff;
+  --primary-100: #e0eaff;
+  --primary-200: #c7d8ff;
+  --primary-300: #a5bfff;
+  --primary-400: #8199ff;
+  --primary-500: #5d73ff;
+  --primary-600: #0A2A5E;
+  --primary-700: #082149;
+  --primary-800: #061a3d;
+  --primary-900: #041432;
   
-  --secondary-50: #fffbeb;
-  --secondary-100: #fef3c7;
-  --secondary-200: #fde68a;
-  --secondary-300: #fcd34d;
-  --secondary-400: #fbbf24;
-  --secondary-500: #f59e0b;
-  --secondary-600: #d97706;
-  --secondary-700: #b45309;
-  --secondary-800: #92400e;
-  --secondary-900: #78350f;
+  --secondary-50: #fffbf0;
+  --secondary-100: #fef3e0;
+  --secondary-200: #fde4c7;
+  --secondary-300: #fcd0a5;
+  --secondary-400: #fab881;
+  --secondary-500: #F28C28;
+  --secondary-600: #e67e0f;
+  --secondary-700: #c16a0a;
+  --secondary-800: #9c5508;
+  --secondary-900: #7d4406;
   
   --accent-50: #eff6ff;
   --accent-100: #dbeafe;
@@ -52,15 +52,18 @@
 
 body {
   font-family: 'Inter', sans-serif;
-  @apply text-neutral-800 bg-neutral-50;
+  color: #333333;
+  @apply bg-neutral-50;
 }
 
 h1, h2, h3, h4, h5, h6 {
   @apply font-bold leading-tight;
+  color: #0A2A5E;
 }
 
 p, li, span, a {
   @apply leading-relaxed;
+  color: #444444;
 }
 
 .animate-fade-in {
@@ -86,11 +89,13 @@ p, li, span, a {
 }
 
 .btn-primary {
-  @apply bg-primary-600 hover:bg-primary-700 text-white;
+  background-color: #F28C28;
+  @apply hover:bg-secondary-600 text-white;
 }
 
 .btn-secondary {
-  @apply bg-secondary-500 hover:bg-secondary-600 text-white;
+  background-color: #0A2A5E;
+  @apply hover:bg-primary-700 text-white;
 }
 
 .btn-accent {
@@ -98,7 +103,9 @@ p, li, span, a {
 }
 
 .btn-outline {
-  @apply border-2 border-primary-600 text-primary-600 hover:bg-primary-50;
+  border: 2px solid #0A2A5E;
+  color: #0A2A5E;
+  @apply hover:bg-primary-50;
 }
 
 .card {
