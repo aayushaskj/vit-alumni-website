@@ -74,9 +74,6 @@ const AlumniMap: React.FC = () => {
                       </span>
                     </div>
                     
-                    <button className="w-full text-primary-600 text-sm font-medium hover:text-primary-700 py-2 px-4 border border-primary-200 rounded-md hover:bg-primary-50 transition-colors">
-                      View alumni in {city.name} →
-                    </button>
                   </div>
                 </motion.div>
               ))}
@@ -114,9 +111,6 @@ const AlumniMap: React.FC = () => {
                       </span>
                     </div>
                     
-                    <button className="w-full text-secondary-600 text-sm font-medium hover:text-secondary-700 py-2 px-4 border border-secondary-200 rounded-md hover:bg-secondary-50 transition-colors">
-                      View alumni in {city.name} →
-                    </button>
                   </div>
                 </motion.div>
               ))}
