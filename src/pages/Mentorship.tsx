@@ -1,69 +1,81 @@
 import React from 'react';
 import { useState } from 'react';
-import { ArrowLeft, Clock, Bell } from 'lucide-react';
+import { ArrowLeft, Clock, Bell, AlertCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { validateEmail } from '../utils/validation';
 
 const Mentorship: React.FC = () => {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
+  const [error, setError] = useState('');
 
   const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    const trimmedEmail = email.trim();
+    const trimmedEmail = email.trim().toLowerCase();
     
-    // Client-side validation first
+    // Reset states
+    setMessage('');
+    setError('');
+    setIsSuccess(false);
+    
+    // Basic validation
     if (!trimmedEmail) {
-      setMessage('Please enter a valid email address');
+      setError('Please enter your email address');
       return;
     }
     
-    if (!validateEmail(trimmedEmail)) {
-      setMessage('Please enter a valid email format');
+    // Simple email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(trimmedEmail)) {
+      setError('Please enter a valid email address');
       return;
     }
 
     setLoading(true);
-    setMessage('');
-    setIsSuccess(false);
+    
+    console.log('Attempting to subscribe email:', trimmedEmail);
 
     try {
-      // Use upsert instead of insert to handle duplicates more efficiently
-      const { error } = await supabase
+      // First, try a simple insert
+      const { data, error } = await supabase
         .from('mentorship_subscriptions')
-        .upsert({
-          email: trimmedEmail,
-          interest_type: 'mentee'
-        }, {
-          onConflict: 'email',
-          ignoreDuplicates: false
-        });
+        .insert([{
+          email: trimmedEmail
+        }])
+        .select();
 
       if (error) {
-        console.error('Subscription error:', error);
-        setMessage('Unable to subscribe at the moment. Please try again.');
+        console.error('Supabase error:', error);
+        
+        // Handle duplicate email error specifically
+        if (error.code === '23505' || error.message.includes('duplicate')) {
+          setError('This email is already subscribed for updates!');
+        } else {
+          setError('Unable to subscribe right now. Please try again later.');
+        }
       } else {
+        console.log('Subscription successful:', data);
         setIsSuccess(true);
-        setMessage('✅ Thank you! We\'ll notify you when the mentorship program launches.');
+        setMessage('Thank you! We\'ll notify you when the mentorship program launches.');
         setEmail('');
       }
     } catch (error) {
-      console.error('Subscription error:', error);
-      setMessage('Network error. Please check your connection and try again.');
+      console.error('Network error:', error);
+      setError('Network error. Please check your connection and try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  // Reset message when user starts typing
+  // Reset messages when user starts typing
   const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setEmail(e.target.value);
-    if (message) {
+    if (message || error) {
       setMessage('');
+      setError('');
       setIsSuccess(false);
     }
   };
@@ -141,9 +153,12 @@ const Mentorship: React.FC = () => {
                     value={email}
                     onChange={handleEmailChange}
                     placeholder="Enter your email"
-                    className="flex-1 px-4 py-2 border border-primary-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                    className={`flex-1 px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:bg-gray-100 disabled:cursor-not-allowed ${
+                      error ? 'border-red-300 focus:ring-red-500' : 'border-primary-300'
+                    }`}
                     disabled={loading}
                     autoComplete="email"
+                    required
                   />
                   <button 
                     type="submit"
@@ -153,8 +168,47 @@ const Mentorship: React.FC = () => {
                     {loading ? 'Subscribing...' : 'Notify Me'}
                   </button>
                 </div>
-                {message && (
-                  <p className={`mt-3 text-sm ${isSuccess ? 'text-green-700' : 'text-red-700'}`}>
+                
+                {/* Success Message */}
+                {isSuccess && message && (
+                  <div className="mt-3 p-3 bg-green-50 border border-green-200 rounded-md flex items-start">
+                    <div className="text-green-600 mr-2">✅</div>
+                    <p className="text-sm text-green-700">{message}</p>
+                  </div>
+                )}
+                
+                {/* Error Message */}
+                {error && (
+                  <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-md flex items-start">
+                    <AlertCircle size={16} className="text-red-500 mr-2 mt-0.5 flex-shrink-0" />
+                    <p className="text-sm text-red-700">{error}</p>
+                  </div>
+                )}
+                
+                {/* Debug info in development */}
+                {import.meta.env.DEV && (
+                  <p className="mt-2 text-xs text-gray-500">
+                    Debug: Supabase URL configured: {import.meta.env.VITE_SUPABASE_URL ? '✅' : '❌'}
+                  </p>
+                )}
+              </form>
+            </div>
+
+            <Link 
+              to="/" 
+              className="inline-flex items-center text-primary-600 hover:text-primary-700 font-medium"
+            >
+              <ArrowLeft size={20} className="mr-2" />
+              Back to Home
+            </Link>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+};
+
+export default Mentorship;
                     {message}
                   </p>
                 )}
