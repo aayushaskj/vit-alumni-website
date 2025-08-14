@@ -136,9 +136,6 @@ const OfficeBearers: React.FC = () => {
                   </div>
                 </div>
                 
-                <div className="mt-6">
-                  <button className="btn btn-primary w-full">Connect</button>
-                </div>
               </div>
             ))}
           </div>
