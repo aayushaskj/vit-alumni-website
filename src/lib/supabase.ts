@@ -14,13 +14,13 @@ if (!supabaseAnonKey) {
 }
 
 if (!supabaseUrl || !supabaseAnonKey) {
-  console.warn('Supabase not configured properly. Please check your environment variables.');
+  throw new Error('Supabase not configured properly. Please check your environment variables.');
 }
 
 // Create Supabase client with error handling
 export const supabase = createClient(
-  supabaseUrl || 'https://placeholder.supabase.co',
-  supabaseAnonKey || 'placeholder-key',
+  supabaseUrl,
+  supabaseAnonKey,
   {
     auth: {
       persistSession: true,
