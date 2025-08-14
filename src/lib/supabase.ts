@@ -39,10 +39,25 @@ const createSupabaseClient = () => {
       autoRefreshToken: true,
       detectSessionInUrl: true,
     },
+    db: {
+      schema: 'public'
+    },
+    realtime: {
+      params: {
+        eventsPerSecond: 2
+      }
+    },
     global: {
       headers: {
         'X-Client-Info': 'vit-alumni-app@1.0.0',
       },
+    },
+    // Add timeout configuration
+    fetch: (url, options = {}) => {
+      return fetch(url, {
+        ...options,
+        signal: AbortSignal.timeout(10000) // 10 second timeout
+      });
     },
   });
 };

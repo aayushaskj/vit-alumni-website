@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ArrowLeft, Clock, Bell } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { validateEmail } from '../utils/validation';
 
 const Mentorship: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -13,38 +14,57 @@ const Mentorship: React.FC = () => {
   const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!email.trim()) {
+    const trimmedEmail = email.trim();
+    
+    // Client-side validation first
+    if (!trimmedEmail) {
       setMessage('Please enter a valid email address');
+      return;
+    }
+    
+    if (!validateEmail(trimmedEmail)) {
+      setMessage('Please enter a valid email format');
       return;
     }
 
     setLoading(true);
     setMessage('');
+    setIsSuccess(false);
 
     try {
+      // Use upsert instead of insert to handle duplicates more efficiently
       const { error } = await supabase
         .from('mentorship_subscriptions')
-        .insert({
-          email: email.trim(),
+        .upsert({
+          email: trimmedEmail,
           interest_type: 'mentee'
+        }, {
+          onConflict: 'email',
+          ignoreDuplicates: false
         });
 
       if (error) {
-        if (error.code === '23505') { // Unique constraint violation
-          setMessage('You are already subscribed for updates!');
-        } else {
-          throw error;
-        }
+        console.error('Subscription error:', error);
+        setMessage('Unable to subscribe at the moment. Please try again.');
       } else {
         setIsSuccess(true);
-        setMessage('Thank you! We\'ll notify you when the mentorship program launches.');
+        setMessage('✅ Thank you! We\'ll notify you when the mentorship program launches.');
         setEmail('');
       }
     } catch (error) {
       console.error('Subscription error:', error);
-      setMessage('Something went wrong. Please try again later.');
+      setMessage('Network error. Please check your connection and try again.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Reset message when user starts typing
+  const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setEmail(e.target.value);
+    if (message) {
+      setMessage('');
+      setIsSuccess(false);
     }
   };
 
@@ -119,14 +139,15 @@ const Mentorship: React.FC = () => {
                   <input
                     type="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={handleEmailChange}
                     placeholder="Enter your email"
-                    className="flex-1 px-4 py-2 border border-primary-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
+                    className="flex-1 px-4 py-2 border border-primary-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
                     disabled={loading}
+                    autoComplete="email"
                   />
                   <button 
                     type="submit"
-                    disabled={loading}
+                    disabled={loading || !email.trim()}
                     className="btn btn-primary whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {loading ? 'Subscribing...' : 'Notify Me'}
