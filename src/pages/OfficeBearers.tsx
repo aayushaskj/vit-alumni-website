@@ -93,11 +93,9 @@ const OfficeBearers: React.FC = () => {
             {filteredBearers.map((bearer) => (
               <div key={bearer.id} className="card hover:shadow-lg transition-shadow">
                 <div className="text-center mb-4">
-                  <img 
-                    src={bearer.image} 
-                    alt={bearer.name} 
-                    className="w-24 h-24 rounded-full mx-auto object-cover border-4 border-white shadow"
-                  />
+                  <div className="w-24 h-24 rounded-full mx-auto bg-neutral-200 border-4 border-white shadow flex items-center justify-center">
+                    <span className="text-4xl text-neutral-500">?</span>
+                  </div>
                   <h3 className="text-xl font-semibold mt-4">{bearer.name}</h3>
                   <p className="text-primary-600 font-medium">{bearer.position}</p>
                   {bearer.batch && <p className="text-neutral-500 text-sm">Class of {bearer.batch}</p>}
