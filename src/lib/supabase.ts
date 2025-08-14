@@ -1,38 +1,54 @@
 import { createClient } from '@supabase/supabase-js';
 
-// Get environment variables with fallbacks for development
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+// Environment variable validation
+const validateEnvironment = () => {
+  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+  const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-// Validate environment variables
-if (!supabaseUrl) {
-  console.error('Missing VITE_SUPABASE_URL environment variable');
-}
+  if (!supabaseUrl) {
+    throw new Error(
+      'Missing VITE_SUPABASE_URL environment variable. Please check your .env file.'
+    );
+  }
 
-if (!supabaseAnonKey) {
-  console.error('Missing VITE_SUPABASE_ANON_KEY environment variable');
-}
+  if (!supabaseAnonKey) {
+    throw new Error(
+      'Missing VITE_SUPABASE_ANON_KEY environment variable. Please check your .env file.'
+    );
+  }
 
-if (!supabaseUrl || !supabaseAnonKey) {
-  throw new Error('Supabase not configured properly. Please check your environment variables.');
-}
+  // Validate URL format
+  try {
+    new URL(supabaseUrl);
+  } catch {
+    throw new Error(
+      'Invalid VITE_SUPABASE_URL format. Please ensure it\'s a valid URL.'
+    );
+  }
 
-// Create Supabase client with error handling
-export const supabase = createClient(
-  supabaseUrl,
-  supabaseAnonKey,
-  {
+  return { supabaseUrl, supabaseAnonKey };
+};
+
+// Create Supabase client factory
+const createSupabaseClient = () => {
+  const { supabaseUrl, supabaseAnonKey } = validateEnvironment();
+
+  return createClient(supabaseUrl, supabaseAnonKey, {
     auth: {
       persistSession: true,
       autoRefreshToken: true,
+      detectSessionInUrl: true,
     },
     global: {
       headers: {
-        'X-Client-Info': 'vit-alumni-app',
+        'X-Client-Info': 'vit-alumni-app@1.0.0',
       },
     },
-  }
-);
+  });
+};
+
+// Export singleton instance
+export const supabase = createSupabaseClient();
 
 // Database types
 export interface AlumniProfile {
@@ -72,3 +88,13 @@ export interface Message {
   is_read: boolean;
   created_at: string;
 }
+
+// Health check function
+export const checkSupabaseConnection = async (): Promise<boolean> => {
+  try {
+    const { data, error } = await supabase.from('alumni_profiles').select('count').limit(1);
+    return !error;
+  } catch {
+    return false;
+  }
+};
