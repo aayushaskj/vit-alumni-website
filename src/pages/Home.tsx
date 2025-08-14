@@ -262,53 +262,6 @@ const Home: React.FC = () => {
         </div>
       </section>
 
-      {/* Office Bearers Section */}
-      <section className="section bg-white">
-        <div className="container-custom">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold mb-4" style={{ color: '#0A2A5E' }}>Office Bearers Across Cities</h2>
-            <p className="text-neutral-600 max-w-2xl mx-auto">
-              Meet the dedicated alumni who lead our community chapters around the world
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {['San Francisco', 'New York', 'London'].map((city, index) => (
-              <motion.div 
-                key={city}
-                className="card text-center"
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.5, delay: index * 0.1 }}
-              >
-                <div className="w-24 h-24 rounded-full bg-neutral-200 mx-auto mb-4 overflow-hidden">
-                  <img 
-                    src={`https://randomuser.me/api/portraits/${index % 2 === 0 ? 'men' : 'women'}/${index + 1}.jpg`}
-                    alt={`Office Bearer ${index + 1}`}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <h3 className="text-xl font-semibold mb-1" style={{ color: '#0A2A5E' }}>John Doe</h3>
-                <p className="text-neutral-500 text-sm mb-2">President, {city} Chapter</p>
-                <p className="text-neutral-600 mb-4">
-                  Class of 2010, Computer Science
-                </p>
-                <button className="font-medium" style={{ color: '#0A2A5E' }}>
-                  Connect →
-                </button>
-              </motion.div>
-            ))}
-          </div>
-          
-          <div className="text-center mt-12">
-            <Link to="/office-bearers" className="btn btn-primary">
-              View All Office Bearers
-            </Link>
-          </div>
-        </div>
-      </section>
-
       {/* CTA Section */}
       <section className="section text-white" style={{ backgroundColor: '#0A2A5E' }}>
         <div className="container-custom">
