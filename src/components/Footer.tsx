@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Mail, Phone, MapPin, Facebook, Twitter, Linkedin, Instagram } from 'lucide-react';
+import { Mail, MapPin } from 'lucide-react';
 import Logo from './Logo';
 
 const Footer: React.FC = () => {
@@ -16,20 +16,6 @@ const Footer: React.FC = () => {
             <p className="text-neutral-300 text-sm max-w-xs">
               Connecting over 100,000 VIT alumni worldwide through networking, mentorship, and exclusive opportunities.
             </p>
-            <div className="flex space-x-4">
-              <a href="#" className="p-2 bg-neutral-700 rounded-full hover:bg-primary-600 transition-colors duration-200">
-                <Facebook size={16} />
-              </a>
-              <a href="#" className="p-2 bg-neutral-700 rounded-full hover:bg-secondary-500 transition-colors duration-200">
-                <Twitter size={16} />
-              </a>
-              <a href="#" className="p-2 bg-neutral-700 rounded-full hover:bg-secondary-500 transition-colors duration-200">
-                <Linkedin size={16} />
-              </a>
-              <a href="#" className="p-2 bg-neutral-700 rounded-full hover:bg-secondary-500 transition-colors duration-200">
-                <Instagram size={16} />
-              </a>
-            </div>
           </div>
 
           <div>
@@ -51,12 +37,8 @@ const Footer: React.FC = () => {
                 <span className="text-neutral-300">VIT University, Vellore - 632014, Tamil Nadu, India</span>
               </li>
               <li className="flex items-center">
-                <Phone size={18} className="mr-2 text-secondary-500" />
-                <span className="text-neutral-300">+91 416 220 2020</span>
-              </li>
-              <li className="flex items-center">
                 <Mail size={18} className="mr-2 text-secondary-500" />
-                <span className="text-neutral-300">alumni@vit.ac.in</span>
+                <span className="text-neutral-300">contact@vitalumni.com</span>
               </li>
             </ul>
           </div>
@@ -68,11 +50,6 @@ const Footer: React.FC = () => {
           <p className="text-neutral-400 text-sm">
             &copy; {new Date().getFullYear()} VIT Alumni Association. All rights reserved.
           </p>
-          <div className="flex space-x-6">
-            <a href="#" className="text-neutral-400 text-sm hover:text-white transition-colors duration-200">Privacy Policy</a>
-            <a href="#" className="text-neutral-400 text-sm hover:text-white transition-colors duration-200">Terms of Service</a>
-            <a href="#" className="text-neutral-400 text-sm hover:text-white transition-colors duration-200">Cookie Policy</a>
-          </div>
         </div>
       </div>
     </footer>
