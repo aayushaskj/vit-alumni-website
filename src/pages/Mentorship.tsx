@@ -1,8 +1,53 @@
 import React from 'react';
+import { useState } from 'react';
 import { ArrowLeft, Clock, Bell } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
 
 const Mentorship: React.FC = () => {
+  const [email, setEmail] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState('');
+  const [isSuccess, setIsSuccess] = useState(false);
+
+  const handleSubscribe = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!email.trim()) {
+      setMessage('Please enter a valid email address');
+      return;
+    }
+
+    setLoading(true);
+    setMessage('');
+
+    try {
+      const { error } = await supabase
+        .from('mentorship_subscriptions')
+        .insert({
+          email: email.trim(),
+          interest_type: 'mentee'
+        });
+
+      if (error) {
+        if (error.code === '23505') { // Unique constraint violation
+          setMessage('You are already subscribed for updates!');
+        } else {
+          throw error;
+        }
+      } else {
+        setIsSuccess(true);
+        setMessage('Thank you! We\'ll notify you when the mentorship program launches.');
+        setEmail('');
+      }
+    } catch (error) {
+      console.error('Subscription error:', error);
+      setMessage('Something went wrong. Please try again later.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <>
       <section className="bg-gradient-to-r from-primary-700 to-primary-800 text-white py-16">
@@ -69,16 +114,30 @@ const Mentorship: React.FC = () => {
               <p className="text-primary-700 mb-4">
                 Want to be the first to know when our mentorship program launches?
               </p>
-              <div className="flex flex-col sm:flex-row gap-3 max-w-md mx-auto">
-                <input
-                  type="email"
-                  placeholder="Enter your email"
-                  className="flex-1 px-4 py-2 border border-primary-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
-                />
-                <button className="btn btn-primary whitespace-nowrap">
-                  Notify Me
-                </button>
-              </div>
+              <form onSubmit={handleSubscribe} className="max-w-md mx-auto">
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Enter your email"
+                    className="flex-1 px-4 py-2 border border-primary-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
+                    disabled={loading}
+                  />
+                  <button 
+                    type="submit"
+                    disabled={loading}
+                    className="btn btn-primary whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {loading ? 'Subscribing...' : 'Notify Me'}
+                  </button>
+                </div>
+                {message && (
+                  <p className={`mt-3 text-sm ${isSuccess ? 'text-green-700' : 'text-red-700'}`}>
+                    {message}
+                  </p>
+                )}
+              </form>
             </div>
 
             <Link 
