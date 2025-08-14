@@ -165,6 +165,7 @@ const Offers: React.FC = () => {
                       </div>
                     </div>
                     <button className="btn btn-primary">Redeem Offer</button>
+                    <button className="btn btn-primary">Redeem offer (Coming Soon)</button>
                   </div>
                 </div>
               </motion.div>
