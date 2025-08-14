@@ -7,7 +7,7 @@ const Footer: React.FC = () => {
   return (
     <footer className="text-white pt-16 pb-8" style={{ backgroundColor: '#082149' }}>
       <div className="container-custom">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           <div className="space-y-4">
             <div className="flex items-center space-x-2">
               <Logo />
@@ -40,18 +40,6 @@ const Footer: React.FC = () => {
               <li><Link to="/office-bearers" className="text-neutral-300 hover:text-white transition-colors duration-200">Office Bearers</Link></li>
               <li><Link to="/alumni-map" className="text-neutral-300 hover:text-white transition-colors duration-200">Alumni Map</Link></li>
               <li><Link to="/offers" className="text-neutral-300 hover:text-white transition-colors duration-200">Exclusive Offers</Link></li>
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="text-lg font-semibold mb-4">Resources</h3>
-            <ul className="space-y-2">
-              <li><a href="#" className="text-neutral-300 hover:text-white transition-colors duration-200">Events Calendar</a></li>
-              <li><a href="#" className="text-neutral-300 hover:text-white transition-colors duration-200">News & Updates</a></li>
-              <li><a href="#" className="text-neutral-300 hover:text-white transition-colors duration-200">Photo Gallery</a></li>
-              <li><a href="#" className="text-neutral-300 hover:text-white transition-colors duration-200">Publications</a></li>
-              <li><a href="#" className="text-neutral-300 hover:text-white transition-colors duration-200">FAQs</a></li>
-              <li><a href="#" className="text-neutral-300 hover:text-white transition-colors duration-200">Support</a></li>
             </ul>
           </div>
 
