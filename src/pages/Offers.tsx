@@ -193,7 +193,12 @@ const Offers: React.FC = () => {
                   Are you a VIT alumnus with a business that would like to offer exclusive discounts or benefits to the VIT community?
                   Submit your offer for consideration.
                 </p>
-                <button className="btn btn-primary">Submit Your Offer</button>
+                <a 
+                  href="mailto:offers@vitalumni.com?subject=New%20Offer%20Submission%20-%20VIT%20Alumni&body=Dear%20VIT%20Alumni%20Team%2C%0A%0AI%20would%20like%20to%20submit%20an%20exclusive%20offer%20for%20the%20VIT%20alumni%20community.%0A%0ACompany%20Name%3A%20%0AContact%20Person%3A%20%0AEmail%3A%20%0APhone%3A%20%0A%0AOffer%20Details%3A%0A-%20Offer%20Title%3A%20%0A-%20Description%3A%20%0A-%20Discount%2FBenefit%3A%20%0A-%20Validity%20Period%3A%20%0A-%20Terms%20%26%20Conditions%3A%20%0A%0AThank%20you%20for%20considering%20my%20offer.%0A%0ABest%20regards%2C%0A"
+                  className="btn btn-primary inline-block text-center"
+                >
+                  Submit Your Offer
+                </a>
               </div>
               <div className="flex-1">
                 <h2 className="text-2xl font-bold mb-4">Partner with Us</h2>
