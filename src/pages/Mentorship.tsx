@@ -209,24 +209,3 @@ const Mentorship: React.FC = () => {
 };
 
 export default Mentorship;
-                    {message}
-                  </p>
-                )}
-              </form>
-            </div>
-
-            <Link 
-              to="/" 
-              className="inline-flex items-center text-primary-600 hover:text-primary-700 font-medium"
-            >
-              <ArrowLeft size={20} className="mr-2" />
-              Back to Home
-            </Link>
-          </div>
-        </div>
-      </section>
-    </>
-  );
-};
-
-export default Mentorship;
