@@ -253,9 +253,9 @@ const Home: React.FC = () => {
                 <Link to="/mentorship" className="btn btn-primary">
                   Join as Mentor
                 </Link>
-                <Link to="/mentorship" className="btn btn-outline" style={{ borderColor: '#0A2A5E', color: '#0A2A5E' }}>
-                  Apply as Mentee
-                </Link>
+                <button className="btn btn-outline opacity-50 cursor-not-allowed" style={{ borderColor: '#0A2A5E', color: '#0A2A5E' }}>
+                  Coming Soon
+                </button>
               </div>
             </motion.div>
           </div>

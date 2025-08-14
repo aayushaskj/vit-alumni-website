@@ -21,7 +21,6 @@ const Header: React.FC = () => {
     { name: 'Home', href: '/' },
     { name: 'Alumni Network', href: '/network' },
     { name: 'Jobs & Internships', href: '/jobs' },
-    { name: 'Mentorship', href: '/mentorship' },
     { name: 'Office Bearers', href: '/office-bearers' },
     { name: 'Alumni Map', href: '/alumni-map' },
     { name: 'Exclusive Offers', href: '/offers' },
