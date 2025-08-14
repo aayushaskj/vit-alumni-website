@@ -206,7 +206,6 @@ const Offers: React.FC = () => {
                   VIT Alumni Association is always open to partnerships that provide value to our community.
                   Reach out to discuss collaboration opportunities.
                 </p>
-                <button className="btn btn-outline">Contact Us</button>
                 <a 
                   href="mailto:offers@vitalumni.com?subject=Partnership%20Inquiry%20-%20VIT%20Alumni&body=Dear%20VIT%20Alumni%20Team%2C%0A%0AI%20am%20interested%20in%20exploring%20partnership%20opportunities%20with%20the%20VIT%20Alumni%20Association.%0A%0ACompany%2FOrganization%20Name%3A%20%0AContact%20Person%3A%20%0AEmail%3A%20%0APhone%3A%20%0A%0APartnership%20Details%3A%0A-%20Type%20of%20Partnership%3A%20%0A-%20Proposed%20Collaboration%3A%20%0A-%20Target%20Audience%3A%20%0A-%20Expected%20Benefits%3A%20%0A-%20Timeline%3A%20%0A%0AAdditional%20Information%3A%0A%0A%0AThank%20you%20for%20your%20time%20and%20consideration.%0A%0ABest%20regards%2C%0A"
                   className="btn btn-outline"
