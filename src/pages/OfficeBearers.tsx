@@ -54,8 +54,8 @@ const OfficeBearers: React.FC = () => {
     <>
       <section className="bg-gradient-to-r from-primary-700 to-primary-800 text-white py-16">
         <div className="container-custom">
-          <h1 className="text-3xl md:text-4xl font-bold mb-4">Office Bearers Across Cities</h1>
-          <p className="text-xl text-white/80">
+          <h1 className="text-3xl md:text-4xl font-bold mb-4 text-white">Office Bearers Across Cities</h1>
+          <p className="text-xl text-white font-medium">
             Meet our dedicated alumni who lead VIT chapters around the world
           </p>
         </div>

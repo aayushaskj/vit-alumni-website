@@ -19,26 +19,26 @@ const Footer: React.FC = () => {
           </div>
 
           <div>
-            <h3 className="text-lg font-semibold mb-4">Quick Links</h3>
+            <h3 className="text-lg font-bold mb-4 text-white">Quick Links</h3>
             <ul className="space-y-2">
-              <li><Link to="/network" className="text-neutral-300 hover:text-white transition-colors duration-200">Alumni Network</Link></li>
-              <li><Link to="/jobs" className="text-neutral-300 hover:text-white transition-colors duration-200">Jobs & Internships</Link></li>
-              <li><Link to="/office-bearers" className="text-neutral-300 hover:text-white transition-colors duration-200">Office Bearers</Link></li>
-              <li><Link to="/alumni-map" className="text-neutral-300 hover:text-white transition-colors duration-200">Alumni Map</Link></li>
-              <li><Link to="/offers" className="text-neutral-300 hover:text-white transition-colors duration-200">Exclusive Offers</Link></li>
+              <li><Link to="/network" className="text-neutral-200 hover:text-white transition-colors duration-200 font-medium">Alumni Network</Link></li>
+              <li><Link to="/jobs" className="text-neutral-200 hover:text-white transition-colors duration-200 font-medium">Jobs & Internships</Link></li>
+              <li><Link to="/office-bearers" className="text-neutral-200 hover:text-white transition-colors duration-200 font-medium">Office Bearers</Link></li>
+              <li><Link to="/alumni-map" className="text-neutral-200 hover:text-white transition-colors duration-200 font-medium">Alumni Map</Link></li>
+              <li><Link to="/offers" className="text-neutral-200 hover:text-white transition-colors duration-200 font-medium">Exclusive Offers</Link></li>
             </ul>
           </div>
 
           <div>
-            <h3 className="text-lg font-semibold mb-4">Contact Us</h3>
+            <h3 className="text-lg font-bold mb-4 text-white">Contact Us</h3>
             <ul className="space-y-4">
               <li className="flex items-start">
                 <MapPin size={18} className="mr-2 mt-1 text-primary-500" />
-                <span className="text-neutral-300">VIT University, Vellore - 632014, Tamil Nadu, India</span>
+                <span className="text-neutral-200 font-medium">VIT University, Vellore - 632014, Tamil Nadu, India</span>
               </li>
               <li className="flex items-center">
                 <Mail size={18} className="mr-2 text-secondary-500" />
-                <span className="text-neutral-300">contact@vitalumni.com</span>
+                <span className="text-neutral-200 font-medium">contact@vitalumni.com</span>
               </li>
             </ul>
           </div>

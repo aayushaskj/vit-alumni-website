@@ -238,8 +238,8 @@ const Network: React.FC = () => {
     <>
       <section className="bg-gradient-to-r from-primary-700 to-primary-800 text-white py-16">
         <div className="container-custom">
-          <h1 className="text-3xl md:text-4xl font-bold mb-4">Alumni Network Directory</h1>
-          <p className="text-xl text-white/80">
+          <h1 className="text-3xl md:text-4xl font-bold mb-4 text-white">Alumni Network Directory</h1>
+          <p className="text-xl text-white font-medium">
             Connect with {alumni.length} verified VIT alumni around the world
           </p>
         </div>

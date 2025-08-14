@@ -22,7 +22,7 @@ const Home: React.FC = () => {
               <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold mb-6">
                 VIT Alumni Network
               </h1>
-              <p className="text-xl md:text-2xl mb-8 text-white/90">
+              <p className="text-xl md:text-2xl mb-8 text-white font-medium">
                 Connecting over 100,000 VITians across the globe for networking, mentorship, and exclusive opportunities
               </p>
               <div className="flex flex-wrap gap-4">
