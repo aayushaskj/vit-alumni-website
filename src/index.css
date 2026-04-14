@@ -119,3 +119,11 @@ p, li, span, a {
 .section {
   @apply py-12 md:py-20;
 }
+
+.input {
+  @apply w-full px-4 py-3 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-white text-neutral-800 placeholder-neutral-400 transition-colors;
+}
+
+.input:disabled {
+  @apply bg-neutral-100 text-neutral-500 cursor-not-allowed;
+}

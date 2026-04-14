@@ -1,35 +1,37 @@
 import React, { useState } from 'react';
-import { supabase } from '@/lib/supabaseClient';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { db, COLLECTIONS, isFirebaseConfigured } from '../lib/firebase';
 
 const EmailForm: React.FC = () => {
   const [email, setEmail] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    
-    if (!email.trim()) {
-      alert('Please enter an email address');
+    setMessage(null);
+
+    const trimmed = email.trim();
+    if (!trimmed) {
+      setMessage({ type: 'error', text: 'Please enter an email address' });
+      return;
+    }
+    if (!isFirebaseConfigured) {
+      setMessage({ type: 'error', text: 'Firebase is not configured yet.' });
       return;
     }
 
     setIsSubmitting(true);
-
     try {
-      const { error } = await supabase
-        .from('emails')
-        .insert([{ email: email.trim() }]);
-
-      if (error) {
-        console.error('Error inserting email:', error);
-        alert('Failed to save email. Please try again.');
-      } else {
-        alert('Email saved successfully!');
-        setEmail(''); // Reset the email field
-      }
-    } catch (error) {
-      console.error('Unexpected error:', error);
-      alert('An unexpected error occurred. Please try again.');
+      await addDoc(collection(db, COLLECTIONS.EMAIL_SUBSCRIPTIONS), {
+        email: trimmed,
+        createdAt: serverTimestamp(),
+      });
+      setMessage({ type: 'success', text: 'Thanks — you\'re on the list!' });
+      setEmail('');
+    } catch (err) {
+      console.error('Error saving email:', err);
+      setMessage({ type: 'error', text: 'Failed to save email. Please try again.' });
     } finally {
       setIsSubmitting(false);
     }
@@ -49,7 +51,7 @@ const EmailForm: React.FC = () => {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="Enter your email"
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
             required
             disabled={isSubmitting}
           />
@@ -57,10 +59,19 @@ const EmailForm: React.FC = () => {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
-          {isSubmitting ? 'Submitting...' : 'Subscribe'}
+          {isSubmitting ? 'Submitting…' : 'Subscribe'}
         </button>
+        {message && (
+          <p
+            className={`text-sm ${
+              message.type === 'success' ? 'text-green-700' : 'text-red-700'
+            }`}
+          >
+            {message.text}
+          </p>
+        )}
       </form>
     </div>
   );

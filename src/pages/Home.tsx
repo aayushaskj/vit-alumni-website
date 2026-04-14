@@ -26,7 +26,7 @@ const Home: React.FC = () => {
                 Connecting over 100,000 VITians across the globe for networking, mentorship, and exclusive opportunities
               </p>
               <div className="flex flex-wrap gap-4">
-                <Link to="/login" className="btn text-white hover:bg-secondary-600" style={{ backgroundColor: '#F28C28' }}>
+                <Link to="/login?mode=register" className="btn text-white hover:bg-secondary-600" style={{ backgroundColor: '#F28C28' }}>
                   Join the Network
                 </Link>
                 <Link to="/network" className="btn bg-transparent border-2 border-white hover:bg-white/10 text-white">
@@ -271,7 +271,7 @@ const Home: React.FC = () => {
               Connect with fellow alumni, access exclusive benefits, and stay connected with your alma mater
             </p>
             <div className="flex flex-wrap justify-center gap-4">
-              <Link to="/login" className="btn text-white hover:bg-secondary-600" style={{ backgroundColor: '#F28C28' }}>
+              <Link to="/login?mode=register" className="btn text-white hover:bg-secondary-600" style={{ backgroundColor: '#F28C28' }}>
                 Create Your Alumni Profile
               </Link>
               <Link to="/network" className="btn bg-transparent border-2 border-white hover:bg-white/10 text-white">

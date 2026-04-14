@@ -1,16 +1,27 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { MessageSquare, User, Circle, Search } from 'lucide-react';
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  onSnapshot,
+  orderBy,
+  query,
+  where,
+  limit,
+  type Timestamp,
+} from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
-import { supabase, type Message, type Conversation, type AlumniProfile } from '../lib/supabase';
+import { db, COLLECTIONS, type AlumniProfile, type Message } from '../lib/firebase';
 import MessageModal from './MessageModal';
 
 interface ConversationWithDetails {
   id: string;
-  participant_1: string;
-  participant_2: string;
-  created_at: string;
-  updated_at: string;
+  participants: string[];
+  updatedAt?: unknown;
+  createdAt?: unknown;
   otherUser: {
     id: string;
     fullName: string;
@@ -33,168 +44,136 @@ const MessagesInbox: React.FC = () => {
   } | null>(null);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      setLoading(false);
+      return;
+    }
 
-    loadConversations();
-    subscribeToConversations();
+    // Listen for conversations where the user is a participant
+    const q = query(
+      collection(db, COLLECTIONS.CONVERSATIONS),
+      where('participants', 'array-contains', user.uid),
+      orderBy('updatedAt', 'desc')
+    );
+
+    const unsub = onSnapshot(
+      q,
+      async (snap) => {
+        try {
+          const convs = await Promise.all(
+            snap.docs.map(async (d) => {
+              const data = d.data() as {
+                participants: string[];
+                updatedAt?: unknown;
+                createdAt?: unknown;
+                lastMessage?: string;
+              };
+              const otherUserId = data.participants.find((id) => id !== user.uid) || '';
+
+              // Fetch other user profile
+              let otherUser = { id: otherUserId, fullName: 'Unknown User', photo: '' };
+              if (otherUserId) {
+                try {
+                  const profileSnap = await getDoc(doc(db, COLLECTIONS.ALUMNI, otherUserId));
+                  if (profileSnap.exists()) {
+                    const p = profileSnap.data() as AlumniProfile;
+                    otherUser = {
+                      id: otherUserId,
+                      fullName: p.fullName || 'Unknown User',
+                      photo: p.photoURL || '',
+                    };
+                  }
+                } catch (err) {
+                  console.error('Failed to load other user:', err);
+                }
+              }
+
+              // Load last message
+              let lastMessage: Message | undefined;
+              try {
+                const lastQ = query(
+                  collection(db, COLLECTIONS.MESSAGES),
+                  where('conversationId', '==', d.id),
+                  orderBy('createdAt', 'desc'),
+                  limit(1)
+                );
+                const lastSnap = await getDocs(lastQ);
+                if (!lastSnap.empty) {
+                  const m = lastSnap.docs[0];
+                  lastMessage = { ...(m.data() as Omit<Message, 'id'>), id: m.id };
+                }
+              } catch (err) {
+                console.error('Failed to load last message:', err);
+              }
+
+              // Count unread (messages where isRead=false and senderId != me)
+              let unreadCount = 0;
+              try {
+                const unreadQ = query(
+                  collection(db, COLLECTIONS.MESSAGES),
+                  where('conversationId', '==', d.id),
+                  where('isRead', '==', false)
+                );
+                const unreadSnap = await getDocs(unreadQ);
+                unreadSnap.forEach((m) => {
+                  const data = m.data() as Message;
+                  if (data.senderId !== user.uid) unreadCount++;
+                });
+              } catch (err) {
+                console.error('Failed to count unread:', err);
+              }
+
+              return {
+                id: d.id,
+                participants: data.participants,
+                updatedAt: data.updatedAt,
+                createdAt: data.createdAt,
+                otherUser,
+                lastMessage,
+                unreadCount,
+              } as ConversationWithDetails;
+            })
+          );
+          setConversations(convs);
+        } catch (err) {
+          console.error('Error loading conversations:', err);
+        } finally {
+          setLoading(false);
+        }
+      },
+      (err) => {
+        console.error('Conversation listener error:', err);
+        setLoading(false);
+      }
+    );
+
+    return () => unsub();
   }, [user]);
 
-  const loadConversations = async () => {
-    if (!user) return;
-
-    try {
-      setLoading(true);
-
-      // Get conversations where user is a participant
-      const { data: conversationsData, error: conversationsError } = await supabase
-        .from('conversations')
-        .select('*')
-        .or(`participant_1.eq.${user.id},participant_2.eq.${user.id}`)
-        .order('updated_at', { ascending: false });
-
-      if (conversationsError) throw conversationsError;
-
-      if (!conversationsData || conversationsData.length === 0) {
-        setConversations([]);
-        setLoading(false);
-        return;
-      }
-
-      // Get other participants' details and last messages
-      const conversationsWithDetails = await Promise.all(
-        conversationsData.map(async (conv) => {
-          const otherUserId = conv.participant_1 === user.id ? conv.participant_2 : conv.participant_1;
-          
-          // Get other user's profile
-          const { data: otherUserData, error: userError } = await supabase
-            .from('alumni_profiles')
-            .select('id, full_name, profile_image_url')
-            .eq('id', otherUserId)
-            .single();
-
-          let otherUser = {
-            id: otherUserId,
-            fullName: 'Unknown User',
-            photo: ''
-          };
-
-          if (!userError && otherUserData) {
-            otherUser = {
-              id: otherUserData.id,
-              fullName: otherUserData.full_name,
-              photo: otherUserData.profile_image_url || ''
-            };
-          }
-
-          // Get last message
-          const { data: lastMessageData } = await supabase
-            .from('messages')
-            .select('*')
-            .eq('conversation_id', conv.id)
-            .order('created_at', { ascending: false })
-            .limit(1)
-            .single();
-
-          // Count unread messages
-          const { count: unreadCount } = await supabase
-            .from('messages')
-            .select('*', { count: 'exact', head: true })
-            .eq('conversation_id', conv.id)
-            .neq('sender_id', user.id)
-            .eq('is_read', false);
-
-          return {
-            ...conv,
-            otherUser,
-            lastMessage: lastMessageData || undefined,
-            unreadCount: unreadCount || 0
-          };
-        })
-      );
-
-      setConversations(conversationsWithDetails);
-    } catch (error) {
-      console.error('Error loading conversations:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const subscribeToConversations = () => {
-    if (!user) return;
-
-    const subscription = supabase
-      .channel('conversations-changes')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'conversations',
-          filter: `participant_1=eq.${user.id}`
-        },
-        () => loadConversations()
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'conversations',
-          filter: `participant_2=eq.${user.id}`
-        },
-        () => loadConversations()
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'messages'
-        },
-        () => loadConversations()
-      )
-      .subscribe();
-
-    return () => {
-      subscription.unsubscribe();
-    };
-  };
-
-  // Filter conversations based on search and unread filter
-  const filteredConversations = conversations.filter(conversation => {
-    const matchesSearch = searchTerm === '' || 
-      conversation.otherUser.fullName.toLowerCase().includes(searchTerm.toLowerCase());
-    
-    const matchesUnreadFilter = !filterUnread || conversation.unreadCount > 0;
-    
-    return matchesSearch && matchesUnreadFilter;
+  const filteredConversations = conversations.filter((c) => {
+    const matchesSearch =
+      searchTerm === '' || c.otherUser.fullName.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesUnread = !filterUnread || c.unreadCount > 0;
+    return matchesSearch && matchesUnread;
   });
 
-  const formatTime = (timestamp: string) => {
-    const date = new Date(timestamp);
-    const now = new Date();
-    const diff = now.getTime() - date.getTime();
-    
-    if (diff < 60000) return 'Just now';
-    if (diff < 3600000) return `${Math.floor(diff / 60000)}m ago`;
-    if (diff < 86400000) return `${Math.floor(diff / 3600000)}h ago`;
-    
+  const formatTime = (ts: unknown) => {
+    if (!ts) return '';
+    const date = (ts as Timestamp).toDate ? (ts as Timestamp).toDate() : new Date(ts as string);
+    const diff = Date.now() - date.getTime();
+    if (diff < 60_000) return 'Just now';
+    if (diff < 3_600_000) return `${Math.floor(diff / 60_000)}m ago`;
+    if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}h ago`;
     return date.toLocaleDateString();
   };
 
-  const openChat = (otherUser: { id: string; fullName: string; photo?: string }) => {
-    setSelectedRecipient(otherUser);
-  };
-
-  const getTotalUnreadCount = () => {
-    return conversations.reduce((total, conv) => total + conv.unreadCount, 0);
-  };
+  const getTotalUnreadCount = () =>
+    conversations.reduce((total, c) => total + c.unreadCount, 0);
 
   if (loading) {
     return (
       <div className="flex items-center justify-center py-8">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
       </div>
     );
   }
@@ -213,14 +192,15 @@ const MessagesInbox: React.FC = () => {
                 </span>
               )}
             </div>
-            
-            {/* Search and Filter Controls */}
             <div className="flex gap-2">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400" size={16} />
+                <Search
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"
+                  size={16}
+                />
                 <input
                   type="text"
-                  placeholder="Search conversations..."
+                  placeholder="Search conversations…"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="pl-9 pr-4 py-2 border border-neutral-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 w-48"
@@ -248,10 +228,9 @@ const MessagesInbox: React.FC = () => {
                 {searchTerm || filterUnread ? 'No matching conversations' : 'No messages yet'}
               </h3>
               <p className="text-neutral-600">
-                {searchTerm || filterUnread 
+                {searchTerm || filterUnread
                   ? 'Try adjusting your search or filters'
-                  : 'Start connecting with fellow alumni to begin conversations'
-                }
+                  : 'Start connecting with fellow alumni to begin conversations'}
               </p>
               {(searchTerm || filterUnread) && (
                 <button
@@ -266,22 +245,22 @@ const MessagesInbox: React.FC = () => {
               )}
             </div>
           ) : (
-            filteredConversations.map((conversation) => (
+            filteredConversations.map((c) => (
               <motion.div
-                key={conversation.id}
+                key={c.id}
                 className={`p-4 hover:bg-neutral-50 cursor-pointer transition-colors ${
-                  conversation.unreadCount > 0 ? 'bg-blue-50/30' : ''
+                  c.unreadCount > 0 ? 'bg-blue-50/30' : ''
                 }`}
                 whileHover={{ x: 4 }}
-                onClick={() => openChat(conversation.otherUser)}
+                onClick={() => setSelectedRecipient(c.otherUser)}
               >
                 <div className="flex items-center space-x-3">
                   <div className="relative">
                     <div className="w-12 h-12 rounded-full overflow-hidden bg-neutral-200 border-2 border-white shadow-sm">
-                      {conversation.otherUser.photo ? (
-                        <img 
-                          src={conversation.otherUser.photo} 
-                          alt={conversation.otherUser.fullName} 
+                      {c.otherUser.photo ? (
+                        <img
+                          src={c.otherUser.photo}
+                          alt={c.otherUser.fullName}
                           className="w-full h-full object-cover"
                         />
                       ) : (
@@ -290,37 +269,45 @@ const MessagesInbox: React.FC = () => {
                         </div>
                       )}
                     </div>
-                    {conversation.unreadCount > 0 && (
+                    {c.unreadCount > 0 && (
                       <div className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center border-2 border-white">
                         <span className="text-white text-xs font-semibold">
-                          {conversation.unreadCount > 9 ? '9+' : conversation.unreadCount}
+                          {c.unreadCount > 9 ? '9+' : c.unreadCount}
                         </span>
                       </div>
                     )}
                   </div>
-                  
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
-                      <h3 className={`font-medium truncate ${
-                        conversation.unreadCount > 0 ? 'text-neutral-900 font-semibold' : 'text-neutral-700'
-                      }`}>
-                        {conversation.otherUser.fullName}
+                      <h3
+                        className={`font-medium truncate ${
+                          c.unreadCount > 0
+                            ? 'text-neutral-900 font-semibold'
+                            : 'text-neutral-700'
+                        }`}
+                      >
+                        {c.otherUser.fullName}
                       </h3>
-                      <span className={`text-xs flex-shrink-0 ${
-                        conversation.unreadCount > 0 ? 'text-neutral-600 font-medium' : 'text-neutral-500'
-                      }`}>
-                        {conversation.lastMessage ? formatTime(conversation.lastMessage.created_at) : formatTime(conversation.created_at)}
+                      <span
+                        className={`text-xs flex-shrink-0 ${
+                          c.unreadCount > 0 ? 'text-neutral-600 font-medium' : 'text-neutral-500'
+                        }`}
+                      >
+                        {c.lastMessage ? formatTime(c.lastMessage.createdAt) : formatTime(c.createdAt)}
                       </span>
                     </div>
-                    
                     <div className="flex items-center justify-between mt-1">
-                      <p className={`text-sm truncate ${
-                        conversation.unreadCount > 0 ? 'text-neutral-900 font-semibold' : 'text-neutral-500'
-                      }`}>
-                        {conversation.lastMessage?.sender_id === user?.id && 'You: '}
-                        {conversation.lastMessage?.content || 'No messages yet'}
+                      <p
+                        className={`text-sm truncate ${
+                          c.unreadCount > 0
+                            ? 'text-neutral-900 font-semibold'
+                            : 'text-neutral-500'
+                        }`}
+                      >
+                        {c.lastMessage?.senderId === user?.uid && 'You: '}
+                        {c.lastMessage?.content || 'No messages yet'}
                       </p>
-                      {conversation.unreadCount > 0 && (
+                      {c.unreadCount > 0 && (
                         <Circle size={8} className="text-red-500 fill-current flex-shrink-0 ml-2" />
                       )}
                     </div>
@@ -330,8 +317,7 @@ const MessagesInbox: React.FC = () => {
             ))
           )}
         </div>
-        
-        {/* Conversation Stats */}
+
         {conversations.length > 0 && (
           <div className="px-6 py-3 bg-neutral-50 border-t border-neutral-200">
             <div className="flex items-center justify-between text-sm text-neutral-600">

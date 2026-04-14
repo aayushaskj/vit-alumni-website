@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Menu, X, User, LogOut, MessageSquare } from 'lucide-react';
+import { Menu, X, User, LogOut } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Logo from './Logo';
 import { useAuth } from '../context/AuthContext';
@@ -14,7 +14,7 @@ const Header: React.FC = () => {
   const handleSignOut = async () => {
     setIsProfileMenuOpen(false);
     await signOut();
-    // Navigation will happen after page reload in signOut function
+    navigate('/');
   };
 
   const navigationItems = [
@@ -58,8 +58,16 @@ const Header: React.FC = () => {
                   onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
                   className="flex items-center space-x-2 p-2 rounded-full hover:bg-primary-700 transition-colors duration-200"
                 >
-                  <div className="w-8 h-8 bg-secondary-500 rounded-full flex items-center justify-center">
-                    <User size={16} className="text-white" />
+                  <div className="w-8 h-8 bg-secondary-500 rounded-full flex items-center justify-center overflow-hidden">
+                    {user.photoURL ? (
+                      <img
+                        src={user.photoURL}
+                        alt={user.fullName}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <User size={16} className="text-white" />
+                    )}
                   </div>
                   <span className="hidden md:block text-white font-medium">
                     {user.fullName || user.email}
@@ -103,7 +111,7 @@ const Header: React.FC = () => {
                   Sign In
                 </Link>
                 <Link
-                  to="/login"
+                  to="/login?mode=register"
                   className="btn btn-primary"
                 >
                   Join Network
@@ -151,7 +159,7 @@ const Header: React.FC = () => {
                       Sign In
                     </Link>
                     <Link
-                      to="/login"
+                      to="/login?mode=register"
                       className="block w-full text-center btn btn-primary"
                       onClick={() => setIsMenuOpen(false)}
                     >

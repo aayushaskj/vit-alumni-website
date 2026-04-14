@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Tag, Calendar, MapPin, Bookmark, Award } from 'lucide-react';
+import { Tag, Calendar, Bookmark, Award } from 'lucide-react';
 
 const Offers: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState('all');
