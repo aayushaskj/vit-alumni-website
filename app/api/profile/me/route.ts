@@ -1,68 +1,163 @@
 import { auth, currentUser } from '@clerk/nextjs/server';
 import { NextResponse } from 'next/server';
+import { eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { db } from '@/db';
+import { alumniProfiles } from '@/db/schema';
+
+// Validation schema for PATCH
+const UpdateSchema = z.object({
+  fullName: z.string().min(2).max(120).optional(),
+  phoneNumber: z.string().max(20).optional().nullable(),
+  countryCode: z.string().max(6).optional(),
+  campus: z.enum(['Vellore', 'Chennai', 'Bhopal', 'AP', 'Bangalore', 'Mauritius']).optional(),
+  batchYear: z.number().int().min(1984).max(2030).optional(),
+  department: z.string().max(120).optional().nullable(),
+  degree: z.string().max(60).optional().nullable(),
+  registrationNumber: z.string().max(40).optional().nullable(),
+  currentCompany: z.string().max(120).optional().nullable(),
+  currentPosition: z.string().max(120).optional().nullable(),
+  industry: z.string().max(60).optional().nullable(),
+  yearsOfExperience: z.number().int().min(0).max(60).optional(),
+  city: z.string().max(80).optional().nullable(),
+  state: z.string().max(80).optional().nullable(),
+  country: z.string().max(80).optional().nullable(),
+  bio: z.string().max(2000).optional().nullable(),
+  profileImageUrl: z.string().url().optional().nullable(),
+  resumeUrl: z.string().url().optional().nullable(),
+  linkedinUrl: z.string().url().optional().nullable(),
+  githubUrl: z.string().url().optional().nullable(),
+  twitterUrl: z.string().url().optional().nullable(),
+  personalWebsite: z.string().url().optional().nullable(),
+  isOpenToMentor: z.boolean().optional(),
+  isOpenToReferrals: z.boolean().optional(),
+  isSeekingMentor: z.boolean().optional(),
+  isSeekingJobs: z.boolean().optional(),
+  isProfilePublic: z.boolean().optional(),
+});
+
+function calcCompletion(p: Record<string, unknown>): number {
+  const fields = [
+    'fullName', 'phoneNumber', 'campus', 'batchYear', 'department',
+    'currentCompany', 'currentPosition', 'city', 'bio', 'profileImageUrl', 'linkedinUrl',
+  ];
+  const filled = fields.filter((f) => {
+    const v = p[f];
+    return v !== null && v !== undefined && String(v).length > 0;
+  }).length;
+  return Math.round((filled / fields.length) * 100);
+}
 
 export async function GET() {
   try {
     const { userId } = await auth();
-
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const user = await currentUser();
-    const email =
-      user?.emailAddresses?.find((e) => e.id === user?.primaryEmailAddressId)
-        ?.emailAddress || '';
+    // Find existing profile
+    let [profile] = await db
+      .select()
+      .from(alumniProfiles)
+      .where(eq(alumniProfiles.clerkUserId, userId))
+      .limit(1);
 
-    // TODO: Fetch from database using userId
-    // For now, return a minimal profile
-    const profile = {
-      id: userId,
-      clerkUserId: userId,
-      email,
-      fullName: user?.fullName || '',
-      phoneNumber: user?.phoneNumbers?.[0]?.phoneNumber || undefined,
-      isVerified: true,
-      isOpenToMentor: false,
-      isOpenToReferrals: false,
-      isProfilePublic: true,
-      profileCompletionPct: 30,
-    };
+    // Auto-create on first call
+    if (!profile) {
+      const clerkUser = await currentUser();
+      if (!clerkUser) {
+        return NextResponse.json({ error: 'Clerk user not found' }, { status: 404 });
+      }
+      const email =
+        clerkUser.emailAddresses?.find((e) => e.id === clerkUser.primaryEmailAddressId)
+          ?.emailAddress || '';
+      if (!email) {
+        return NextResponse.json({ error: 'Email not available from Clerk' }, { status: 400 });
+      }
+
+      const fullName =
+        [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(' ') ||
+        email.split('@')[0];
+
+      const inserted = await db
+        .insert(alumniProfiles)
+        .values({
+          clerkUserId: userId,
+          email,
+          fullName,
+          campus: 'Vellore',
+          profileImageUrl: clerkUser.imageUrl || null,
+          profileCompletionPct: 0,
+        })
+        .returning();
+      profile = inserted[0];
+    }
+
+    // Fire-and-forget last_active_at update
+    void db
+      .update(alumniProfiles)
+      .set({ lastActiveAt: new Date() })
+      .where(eq(alumniProfiles.id, profile.id))
+      .catch(() => {});
 
     return NextResponse.json(profile);
   } catch (error) {
-    console.error('Error in GET /api/profile/me:', error);
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    );
+    console.error('GET /api/profile/me error:', error);
+    const msg = error instanceof Error ? error.message : 'Internal server error';
+    return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
 
 export async function PATCH(request: Request) {
   try {
     const { userId } = await auth();
-
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const data = await request.json();
+    const body = await request.json().catch(() => null);
+    if (!body) {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
 
-    // TODO: Update profile in database
-    // For now, just return the updated data
-    const updatedProfile = {
-      id: userId,
-      clerkUserId: userId,
-      ...data,
-    };
+    const parsed = UpdateSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: 'Invalid input', details: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
 
-    return NextResponse.json(updatedProfile);
+    const [existing] = await db
+      .select()
+      .from(alumniProfiles)
+      .where(eq(alumniProfiles.clerkUserId, userId))
+      .limit(1);
+
+    if (!existing) {
+      return NextResponse.json(
+        { error: 'Profile not found — call GET first to initialize' },
+        { status: 404 }
+      );
+    }
+
+    const merged = { ...existing, ...parsed.data };
+    const completion = calcCompletion(merged);
+
+    const [updated] = await db
+      .update(alumniProfiles)
+      .set({
+        ...parsed.data,
+        profileCompletionPct: completion,
+        updatedAt: new Date(),
+      })
+      .where(eq(alumniProfiles.id, existing.id))
+      .returning();
+
+    return NextResponse.json(updated);
   } catch (error) {
-    console.error('Error in PATCH /api/profile/me:', error);
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    );
+    console.error('PATCH /api/profile/me error:', error);
+    const msg = error instanceof Error ? error.message : 'Internal server error';
+    return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
