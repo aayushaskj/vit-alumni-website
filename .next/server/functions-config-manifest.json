@@ -1,1 +1,0 @@
-{"version":1,"functions":{"/api/alumni":{},"/api/connections":{},"/api/events":{},"/api/events/[id]/rsvp":{},"/api/alumni/[id]":{},"/api/jobs":{},"/api/jobs/[id]":{},"/api/mentorship/subscribe":{},"/api/notifications":{},"/api/posts/[id]/like":{},"/api/posts":{},"/api/referrals":{},"/api/stats":{},"/api/profile/me":{}}}

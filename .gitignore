@@ -12,6 +12,12 @@ dist
 dist-ssr
 *.local
 
+# Next.js build output
+.next
+out
+*.tsbuildinfo
+next-env.d.ts
+
 # Environment
 .env
 .env.local

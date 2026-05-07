@@ -1,1 +1,0 @@
-"use strict";exports.id=871,exports.ids=[871],exports.modules={1871:(e,s,o)=>{o.r(s),o.d(s,{KeylessCookieSync:()=>t});let t=(0,o(8570).createProxy)(String.raw`/sessions/serene-sleepy-hopper/mnt/vit-alumni-website/node_modules/@clerk/nextjs/dist/esm/app-router/client/keyless-cookie-sync.js#KeylessCookieSync`)}};
