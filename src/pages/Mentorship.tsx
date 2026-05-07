@@ -2,7 +2,6 @@ import React from 'react';
 import { useState } from 'react';
 import { ArrowLeft, Clock, Bell, AlertCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
 
 const Mentorship: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -39,31 +38,23 @@ const Mentorship: React.FC = () => {
     console.log('Attempting to subscribe email:', trimmedEmail);
 
     try {
-      // First, try a simple insert
-      const { data, error } = await supabase
-        .from('mentorship_subscriptions')
-        .insert([{
-          email: trimmedEmail
-        }])
-        .select();
+      const res = await fetch('/api/mentorship/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: trimmedEmail }),
+      });
 
-      if (error) {
-        console.error('Supabase error:', error);
-        
-        // Handle duplicate email error specifically
-        if (error.code === '23505' || error.message.includes('duplicate')) {
-          setError('This email is already subscribed for updates!');
-        } else {
-          setError('Unable to subscribe right now. Please try again later.');
-        }
-      } else {
-        console.log('Subscription successful:', data);
+      if (res.ok) {
         setIsSuccess(true);
-        setMessage('Thank you! We\'ll notify you when the mentorship program launches.');
+        setMessage("Thank you! We'll notify you when the mentorship program launches.");
         setEmail('');
+      } else if (res.status === 409) {
+        setError('This email is already subscribed for updates!');
+      } else {
+        setError('Unable to subscribe right now. Please try again later.');
       }
-    } catch (error) {
-      console.error('Network error:', error);
+    } catch (err) {
+      console.error('Network error:', err);
       setError('Network error. Please check your connection and try again.');
     } finally {
       setLoading(false);
@@ -185,12 +176,6 @@ const Mentorship: React.FC = () => {
                   </div>
                 )}
                 
-                {/* Debug info in development */}
-                {import.meta.env.DEV && (
-                  <p className="mt-2 text-xs text-gray-500">
-                    Debug: Supabase URL configured: {import.meta.env.VITE_SUPABASE_URL ? '✅' : '❌'}
-                  </p>
-                )}
               </form>
             </div>
 

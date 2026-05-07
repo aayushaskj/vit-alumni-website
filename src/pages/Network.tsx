@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Filter, MapPin, Briefcase, GraduationCap, ChevronDown, Users, ChevronLeft, ChevronRight } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import { useApi } from '../lib/api';
 import { motion } from 'framer-motion';
 import MessageModal from '../components/MessageModal';
 
@@ -23,6 +23,7 @@ interface AlumniProfile {
 }
 
 const Network: React.FC = () => {
+  const { apiFetch } = useApi();
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [alumni, setAlumni] = useState<AlumniProfile[]>([]);
   const [filteredAlumni, setFilteredAlumni] = useState<AlumniProfile[]>([]);
@@ -92,37 +93,49 @@ const Network: React.FC = () => {
     return cityToCountry[city] || 'Others';
   };
 
-  // Fetch alumni from Supabase
+  // Fetch alumni from our backend
   const fetchAlumni = async () => {
     try {
       setLoading(true);
 
-      const { data, error } = await supabase
-        .from('alumni_profiles')
-        .select('*')
-        .eq('is_verified', true)
-        .order('full_name');
+      type ApiAlumni = {
+        id: string;
+        fullName: string;
+        email: string;
+        phoneNumber: string | null;
+        campus: string;
+        batchYear: number | null;
+        city: string | null;
+        department: string | null;
+        currentCompany: string | null;
+        currentPosition: string | null;
+        linkedinUrl: string | null;
+        bio: string | null;
+        profileImageUrl: string | null;
+        isVerified: boolean;
+        skills: string[];
+      };
 
-      if (error) throw error;
+      const data = await apiFetch<ApiAlumni[]>('/api/alumni').catch(() => [] as ApiAlumni[]);
 
-      const alumniData: AlumniProfile[] = (data || []).map(profile => ({
-        id: profile.id,
-        fullName: profile.full_name || 'Unknown User',
-        email: profile.email,
-        phoneNumber: profile.phone_number || '',
-        campus: profile.campus,
-        classOf: profile.batch_year || 0,
-        city: profile.location || '',
-        department: profile.department || '',
-        currentCompany: profile.current_company || '',
-        currentPosition: profile.current_position || '',
-        linkedin: profile.linkedin_url || '',
-        aboutMe: profile.bio || '',
-        skills: [], // Skills not in current schema
-        photo: profile.profile_image_url || '',
-        profileCompleted: profile.is_verified || false
+      const alumniData: AlumniProfile[] = (data || []).map(p => ({
+        id: p.id,
+        fullName: p.fullName || 'Unknown User',
+        email: p.email,
+        phoneNumber: p.phoneNumber || '',
+        campus: p.campus,
+        classOf: p.batchYear || 0,
+        city: p.city || '',
+        department: p.department || '',
+        currentCompany: p.currentCompany || '',
+        currentPosition: p.currentPosition || '',
+        linkedin: p.linkedinUrl || '',
+        aboutMe: p.bio || '',
+        skills: p.skills || [],
+        photo: p.profileImageUrl || '',
+        profileCompleted: p.isVerified || false,
       }));
-      
+
       setAlumni(alumniData);
       setFilteredAlumni(alumniData);
     } catch (error) {

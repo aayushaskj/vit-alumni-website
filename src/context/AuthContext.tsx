@@ -1,375 +1,133 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { supabase } from '../lib/supabase';
-import type { User } from '@supabase/supabase-js';
+// =====================================================================
+// AuthContext — wraps Clerk auth + our backend's alumni profile.
+// =====================================================================
+// Clerk handles sign-in/sign-up/session.
+// Our backend (/api/profile/me) returns the matching alumni_profiles row.
+// =====================================================================
 
-interface UserProfile {
-  id: string;
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { useUser, useAuth as useClerkAuth } from '@clerk/clerk-react';
+import { useApi } from '../lib/api';
+
+export interface UserProfile {
+  id: string;                          // alumni_profiles.id (UUID)
+  clerkUserId: string;
   email: string;
   fullName: string;
   phoneNumber?: string;
   countryCode?: string;
   campus?: string;
-  photo?: string;
-  city?: string;
-  classOf?: number;
+  batchYear?: number;
   department?: string;
+  degree?: string;
   currentCompany?: string;
   currentPosition?: string;
-  linkedin?: string;
-  aboutMe?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  bio?: string;
+  profileImageUrl?: string;
+  resumeUrl?: string;
+  linkedinUrl?: string;
+  githubUrl?: string;
+  isVerified: boolean;
+  isOpenToMentor: boolean;
+  isOpenToReferrals: boolean;
+  isProfilePublic: boolean;
+  profileCompletionPct: number;
+
+  // Legacy aliases — kept temporarily so older page components still
+  // compile during the backend migration. Will be cleaned up.
+  photo?: string;          // = profileImageUrl
+  classOf?: number;        // = batchYear
+  linkedin?: string;       // = linkedinUrl
+  resume?: string;         // = resumeUrl
+  aboutMe?: string;        // = bio
   skills?: string[];
-  resume?: string;
-  workExperience?: Array<{
-    company: string;
-    yearsWorked: string;
-    aboutWork: string;
-  }>;
-  education?: Array<{
-    college: string;
-    degree: string;
-    startYear: string;
-    endYear: string;
-  }>;
-  profileCompleted?: boolean;
+  workExperience?: Array<{ company: string; yearsWorked: string; aboutWork: string }>;
+  education?: Array<{ college: string; degree: string; startYear: string; endYear: string }>;
+  profileCompleted?: boolean; // = isVerified
 }
 
 interface AuthContextType {
   user: UserProfile | null;
   loading: boolean;
-  signUp: (userData: {
-    fullName: string;
-    email: string;
-    phoneNumber: string;
-    countryCode: string;
-    campus: string;
-    password: string;
-  }) => Promise<{ error: any }>;
-  signIn: (email: string, password: string) => Promise<{ error: any }>;
+  isSignedIn: boolean;
+  refreshProfile: () => Promise<void>;
+  updateUserProfile: (data: Partial<UserProfile>) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
-  updateUserProfile: (profileData: Partial<UserProfile>) => Promise<{ error: any }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const useAuth = () => {
   const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
+  if (!context) throw new Error('useAuth must be used within AuthProvider');
   return context;
 };
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user: clerkUser, isLoaded: clerkLoaded, isSignedIn } = useUser();
+  const { signOut: clerkSignOut } = useClerkAuth();
+  const { apiFetch } = useApi();
+
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    // Check if Supabase is properly configured
-    if (!import.meta.env.VITE_SUPABASE_URL || !import.meta.env.VITE_SUPABASE_ANON_KEY) {
-      console.error('Supabase configuration missing. Please check your .env file.');
+  const refreshProfile = useCallback(async () => {
+    if (!isSignedIn) {
+      setUser(null);
       setLoading(false);
       return;
     }
-    
-    // Get initial session
-    const getInitialSession = async () => {
-      try {
-        const { data: { session }, error } = await supabase.auth.getSession();
-        if (error) {
-          console.error('Error getting session:', error);
-          setLoading(false);
-          return;
-        }
-
-        if (session?.user) {
-          await loadUserProfile(session.user);
-        } else {
-          setLoading(false);
-        }
-      } catch (error) {
-        console.error('Error in getInitialSession:', error);
-        if (error instanceof Error && error.message.includes('Failed to fetch')) {
-          console.error('Network error: Please check your Supabase configuration and internet connection.');
-        }
-        setLoading(false);
-      }
-    };
-
-    getInitialSession();
-
-    // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      console.log('Auth state changed:', event, session?.user?.email);
-      
-      if (session?.user) {
-        await loadUserProfile(session.user);
-      } else {
-        setUser(null);
-        setLoading(false);
-      }
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
-
-  const loadUserProfile = async (authUser: User) => {
     try {
-      console.log('Loading profile for user:', authUser.email);
-      
-      // Try to get existing profile
-      const { data: profileData, error } = await supabase
-        .from('alumni_profiles')
-        .select('*')
-        .eq('id', authUser.id)
-        .single();
-
-      if (error && error.code !== 'PGRST116') {
-        console.error('Error loading profile:', error);
-        // Create basic profile from auth user
-        const basicProfile: UserProfile = {
-          id: authUser.id,
-          email: authUser.email!,
-          fullName: authUser.user_metadata?.full_name || authUser.email!.split('@')[0],
-          profileCompleted: false,
-        };
-        setUser(basicProfile);
-        setLoading(false);
-        return;
-      }
-
-      if (profileData) {
-        // Map database profile to UserProfile
-        const userProfile: UserProfile = {
-          id: profileData.id,
-          email: profileData.email,
-          fullName: profileData.full_name,
-          phoneNumber: profileData.phone_number || '',
-          countryCode: profileData.country_code || '+91',
-          campus: profileData.campus || '',
-          photo: profileData.profile_image_url || '',
-          city: profileData.location || '',
-          classOf: profileData.batch_year || undefined,
-          department: profileData.department || '',
-          currentCompany: profileData.current_company || '',
-          currentPosition: profileData.current_position || '',
-          linkedin: profileData.linkedin_url || '',
-          aboutMe: profileData.bio || '',
-          skills: [],
-          resume: '',
-          workExperience: [],
-          education: [],
-          profileCompleted: profileData.is_verified || false,
-        };
-        
-        console.log('Profile loaded successfully:', userProfile.email);
-        setUser(userProfile);
-      } else {
-        // No profile found, create basic one
-        const basicProfile: UserProfile = {
-          id: authUser.id,
-          email: authUser.email!,
-          fullName: authUser.user_metadata?.full_name || authUser.email!.split('@')[0],
-          profileCompleted: false,
-        };
-        setUser(basicProfile);
-      }
-    } catch (error) {
-      console.error('Error in loadUserProfile:', error);
-      // Fallback to basic profile
-      const basicProfile: UserProfile = {
-        id: authUser.id,
-        email: authUser.email!,
-        fullName: authUser.user_metadata?.full_name || authUser.email!.split('@')[0],
-        profileCompleted: false,
-      };
-      setUser(basicProfile);
+      const profile = await apiFetch<UserProfile>('/api/profile/me');
+      setUser(profile);
+    } catch (err) {
+      console.error('Failed to load profile:', err);
+      setUser(null);
     } finally {
       setLoading(false);
     }
-  };
+  }, [isSignedIn, apiFetch]);
 
-  const signUp = async (userData: {
-    fullName: string;
-    email: string;
-    phoneNumber: string;
-    countryCode: string;
-    campus: string;
-    password: string;
-  }) => {
+  useEffect(() => {
+    if (!clerkLoaded) return;
+    refreshProfile();
+  }, [clerkLoaded, isSignedIn, refreshProfile]);
+
+  const updateUserProfile = async (data: Partial<UserProfile>) => {
     try {
-      setLoading(true);
-      console.log('Signing up user:', userData.email);
-      
-      // Sign up with Supabase Auth
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: userData.email,
-        password: userData.password,
-        options: {
-          data: {
-            full_name: userData.fullName,
-          }
-        }
+      const updated = await apiFetch<UserProfile>('/api/profile/me', {
+        method: 'PATCH',
+        body: JSON.stringify(data),
       });
-
-      if (authError) {
-        console.error('Auth signup error:', authError);
-        throw authError;
-      }
-
-      if (authData.user) {
-        console.log('User created, creating profile...');
-        
-        // Create profile in alumni_profiles table
-        const { error: profileError } = await supabase
-          .from('alumni_profiles')
-          .insert({
-            id: authData.user.id,
-            full_name: userData.fullName,
-            email: userData.email,
-            phone_number: userData.phoneNumber,
-            country_code: userData.countryCode,
-            campus: userData.campus,
-            is_verified: false,
-          });
-
-        if (profileError) {
-          console.error('Profile creation error:', profileError);
-          // Don't throw error here as auth was successful
-        } else {
-          console.log('Profile created successfully');
-        }
-      }
-
+      setUser(updated);
       return { error: null };
-    } catch (error: any) {
-      console.error('Sign up error:', error);
-      return { 
-        error: { 
-          message: error.message || 'Failed to create account. Please try again.' 
-        } 
-      };
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const signIn = async (email: string, password: string) => {
-    try {
-      setLoading(true);
-      console.log('Signing in user:', email);
-      
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-
-      if (error) {
-        console.error('Sign in error:', error);
-        throw error;
-      }
-
-      console.log('Sign in successful:', data.user?.email);
-      return { error: null };
-    } catch (error: any) {
-      console.error('Sign in error:', error);
-      let errorMessage = 'Failed to sign in. Please try again.';
-      
-      if (error.message?.includes('Invalid login credentials')) {
-        errorMessage = 'Invalid email or password. Please check your credentials.';
-      } else if (error.message?.includes('Email not confirmed')) {
-        errorMessage = 'Please check your email and click the confirmation link.';
-      } else if (error.message?.includes('Too many requests')) {
-        errorMessage = 'Too many failed attempts. Please try again later.';
-      }
-      
-      return { error: { message: errorMessage } };
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const updateUserProfile = async (profileData: Partial<UserProfile>) => {
-    try {
-      if (!user) {
-        return { error: { message: 'You must be logged in to update your profile.' } };
-      }
-
-      console.log('Updating profile for user:', user.email);
-
-      // Map UserProfile fields to database schema
-      const supabaseData: any = {};
-      
-      if (profileData.fullName !== undefined) supabaseData.full_name = profileData.fullName;
-      if (profileData.phoneNumber !== undefined) supabaseData.phone_number = profileData.phoneNumber;
-      if (profileData.countryCode !== undefined) supabaseData.country_code = profileData.countryCode;
-      if (profileData.campus !== undefined) supabaseData.campus = profileData.campus;
-      if (profileData.photo !== undefined) supabaseData.profile_image_url = profileData.photo;
-      if (profileData.city !== undefined) supabaseData.location = profileData.city;
-      if (profileData.classOf !== undefined) supabaseData.batch_year = profileData.classOf;
-      if (profileData.department !== undefined) supabaseData.department = profileData.department;
-      if (profileData.currentCompany !== undefined) supabaseData.current_company = profileData.currentCompany;
-      if (profileData.currentPosition !== undefined) supabaseData.current_position = profileData.currentPosition;
-      if (profileData.linkedin !== undefined) supabaseData.linkedin_url = profileData.linkedin;
-      if (profileData.aboutMe !== undefined) supabaseData.bio = profileData.aboutMe;
-      if (profileData.profileCompleted !== undefined) supabaseData.is_verified = profileData.profileCompleted;
-
-      // Update or insert profile
-      const { error } = await supabase
-        .from('alumni_profiles')
-        .upsert({
-          id: user.id,
-          email: user.email,
-          full_name: user.fullName,
-          ...supabaseData
-        });
-
-      if (error) {
-        console.error('Profile update error:', error);
-        throw error;
-      }
-
-      // Update local user state
-      setUser(prev => prev ? { ...prev, ...profileData } : null);
-      console.log('Profile updated successfully');
-
-      return { error: null };
-    } catch (error: any) {
-      console.error('Profile update error:', error);
-      return { 
-        error: { 
-          message: error.message || 'Failed to update profile. Please try again.' 
-        } 
-      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to update profile';
+      return { error: msg };
     }
   };
 
   const signOut = async () => {
-    try {
-      setLoading(true);
-      console.log('Signing out user');
-      
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
-      
-      setUser(null);
-      console.log('Sign out successful');
-      window.location.href = '/';
-    } catch (error) {
-      console.error('Sign out error:', error);
-      alert("Logout failed: " + (error as Error).message);
-    } finally {
-      setLoading(false);
-    }
+    await clerkSignOut();
+    setUser(null);
+    window.location.href = '/';
   };
 
-  const value = {
-    user,
-    loading,
-    signUp,
-    signIn,
-    signOut,
-    updateUserProfile,
-  };
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        loading: loading || !clerkLoaded,
+        isSignedIn: !!isSignedIn,
+        refreshProfile,
+        updateUserProfile,
+        signOut,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
 };
