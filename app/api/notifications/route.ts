@@ -4,6 +4,8 @@ import { eq, and, desc } from 'drizzle-orm';
 import { db } from '@/db';
 import { alumniProfiles, notifications } from '@/db/schema';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: Request) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { db } from '@/db';
 import { alumniProfiles, events, eventRsvps } from '@/db/schema';
 
+export const dynamic = 'force-dynamic';
+
 const CreateEventSchema = z.object({
   title: z.string().min(3).max(200),
   description: z.string().max(5000).optional().nullable(),

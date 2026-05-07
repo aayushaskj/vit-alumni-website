@@ -3,6 +3,9 @@ import { sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { alumniProfiles, jobs, events } from '@/db/schema';
 
+// Don't prerender at build time — this route depends on the live DB.
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
     const result = await db.execute(sql`

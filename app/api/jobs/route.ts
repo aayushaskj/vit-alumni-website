@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { db } from '@/db';
 import { alumniProfiles, jobs } from '@/db/schema';
 
+export const dynamic = 'force-dynamic';
+
 const PostJobSchema = z.object({
   title: z.string().min(2).max(160),
   company: z.string().min(1).max(120),

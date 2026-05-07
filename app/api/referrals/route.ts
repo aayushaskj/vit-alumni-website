@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { db } from '@/db';
 import { alumniProfiles, referralRequests, notifications } from '@/db/schema';
 
+export const dynamic = 'force-dynamic';
+
 const RequestSchema = z.object({
   referrerId: z.string().uuid(),
   jobId: z.string().uuid().optional().nullable(),

@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { sql } from 'drizzle-orm';
 import { db } from '@/db';
 
+export const dynamic = 'force-dynamic';
+
 const SubscribeSchema = z.object({
   email: z.string().email().max(160),
 });

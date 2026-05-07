@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { db } from '@/db';
 import { alumniProfiles, events, eventRsvps } from '@/db/schema';
 
+export const dynamic = 'force-dynamic';
+
 const RsvpSchema = z.object({
   status: z.enum(['going', 'maybe', 'not_going']),
   notes: z.string().max(500).optional(),

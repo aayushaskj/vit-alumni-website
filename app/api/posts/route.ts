@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { db } from '@/db';
 import { alumniProfiles, posts, postLikes } from '@/db/schema';
 
+export const dynamic = 'force-dynamic';
+
 const CreatePostSchema = z.object({
   content: z.string().min(1).max(5000),
   imageUrl: z.string().url().optional().nullable(),

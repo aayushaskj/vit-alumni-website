@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { db } from '@/db';
 import { alumniProfiles, connections, notifications } from '@/db/schema';
 
+export const dynamic = 'force-dynamic';
+
 const RequestSchema = z.object({
   recipientId: z.string().uuid(),
   message: z.string().max(500).optional(),

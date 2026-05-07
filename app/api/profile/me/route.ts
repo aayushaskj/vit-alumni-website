@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { db } from '@/db';
 import { alumniProfiles } from '@/db/schema';
 
+export const dynamic = 'force-dynamic';
+
 // Validation schema for PATCH
 const UpdateSchema = z.object({
   fullName: z.string().min(2).max(120).optional(),
