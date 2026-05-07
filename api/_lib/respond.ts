@@ -35,9 +35,15 @@ export function conflict(res: VercelResponse, message: string) {
 }
 
 export function serverError(res: VercelResponse, err: unknown) {
-  console.error('Server error:', err);
+  // Log full error so it shows up in Vercel logs for debugging
+  console.error('=== Server error ===');
+  console.error(err);
+  if (err instanceof Error) {
+    console.error('Message:', err.message);
+    console.error('Stack:', err.stack);
+  }
   const msg = err instanceof Error ? err.message : 'Internal server error';
-  return res.status(500).json({ error: msg });
+  return res.status(500).json({ error: msg, stack: err instanceof Error ? err.stack : undefined });
 }
 
 export function methodNotAllowed(res: VercelResponse, allowed: string[]) {
