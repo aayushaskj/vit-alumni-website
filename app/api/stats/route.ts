@@ -5,7 +5,7 @@ import { alumniProfiles, jobs, events } from '@/db/schema';
 
 export async function GET() {
   try {
-    const [stats] = await db.execute(sql`
+    const result = await db.execute(sql`
       SELECT
         (SELECT COUNT(*) FROM ${alumniProfiles} WHERE is_profile_public = true) AS total_alumni,
         (SELECT COUNT(DISTINCT current_company) FROM ${alumniProfiles} WHERE current_company IS NOT NULL) AS total_companies,
@@ -14,6 +14,11 @@ export async function GET() {
         (SELECT COUNT(*) FROM ${jobs} WHERE is_active = true) AS active_jobs,
         (SELECT COUNT(*) FROM ${events} WHERE is_published = true AND starts_at >= NOW()) AS upcoming_events
     `);
+    // neon-http returns { rows: [...] }, drizzle's .execute may return an array-like.
+    // Handle both shapes safely.
+    const stats =
+      (result as { rows?: Record<string, unknown>[] }).rows?.[0] ??
+      (Array.isArray(result) ? result[0] : result);
 
     const response = NextResponse.json(stats);
     response.headers.set('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
