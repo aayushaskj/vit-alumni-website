@@ -1,21 +1,22 @@
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
 
-const isProtected = createRouteMatcher([
+// Pages that require sign-in. API routes handle auth themselves
+// (so they can return clean 401 JSON instead of Clerk's default redirect/404).
+const isProtectedPage = createRouteMatcher([
   '/profile(.*)',
-  '/api/profile(.*)',
-  '/api/jobs(.*)',
-  '/api/events(.*)',
-  '/api/connections(.*)',
-  '/api/posts(.*)',
-  '/api/notifications(.*)',
-  '/api/referrals(.*)',
-  '/api/alumni(.*)',
 ]);
 
 export default clerkMiddleware(async (auth, req) => {
-  if (isProtected(req)) await auth.protect();
+  if (isProtectedPage(req)) {
+    await auth.protect();
+  }
 });
 
 export const config = {
-  matcher: ['/((?!_next|.*\\..*|.*\\..*?).*)', '/(api|trpc)(.*)'],
+  matcher: [
+    // Run on all paths except Next internals and static files,
+    // plus all API/TRPC routes (so auth() works inside them).
+    '/((?!_next|.*\\..*).*)',
+    '/(api|trpc)(.*)',
+  ],
 };
