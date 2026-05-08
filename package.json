@@ -9,7 +9,8 @@
     "lint": "next lint",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "db:seed-alumni": "tsx db/seed-alumni.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.0.0",
@@ -35,6 +36,7 @@
     "postcss": "^8.4.35",
     "pusher": "^5.2.0",
     "tailwindcss": "^3.4.1",
+    "tsx": "^4.19.2",
     "typescript": "^5.5.3"
   }
 }
