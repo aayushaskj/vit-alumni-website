@@ -3,10 +3,24 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth, SignIn } from '@clerk/nextjs';
-import { useEffect } from 'react';
-import { GraduationCap, Users, Briefcase, Sparkles } from 'lucide-react';
+import { Suspense, useEffect } from 'react';
+import { GraduationCap, Users, Briefcase, Sparkles, Loader2 } from 'lucide-react';
 
 export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-white">
+          <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#0A2A5E' }} />
+        </div>
+      }
+    >
+      <LoginPageInner />
+    </Suspense>
+  );
+}
+
+function LoginPageInner() {
   const { isSignedIn, isLoaded } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();

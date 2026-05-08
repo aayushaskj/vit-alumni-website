@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth, useUser } from '@clerk/nextjs';
@@ -43,6 +43,20 @@ const DEGREES = ['B.Tech', 'M.Tech', 'MBA', 'M.Sc', 'B.Sc', 'BCA', 'MCA', 'PhD',
 const TOTAL_STEPS = 4;
 
 export default function OnboardingPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-neutral-50">
+          <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#0A2A5E' }} />
+        </div>
+      }
+    >
+      <OnboardingInner />
+    </Suspense>
+  );
+}
+
+function OnboardingInner() {
   const { isLoaded, isSignedIn } = useUser();
   const { getToken } = useAuth();
   const router = useRouter();
