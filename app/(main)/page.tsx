@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
@@ -16,7 +16,45 @@ import {
   GraduationCap,
 } from 'lucide-react';
 
+interface FeedItem {
+  kind: 'alumni' | 'event' | 'job';
+  title: string;
+  subtitle: string;
+  badge: string;
+  badgeTone: 'green' | 'purple' | 'blue' | 'amber';
+  initials: string;
+}
+
+// Hardcoded fallback used during SSR + when API returns nothing.
+const FALLBACK_FEED: FeedItem[] = [
+  { kind: 'alumni', title: 'Aditya Sharma', subtitle: "VIT Vellore '19 · Razorpay", badge: 'Open to refer', badgeTone: 'purple', initials: 'AS' },
+  { kind: 'alumni', title: 'Priya Venkatesh', subtitle: "VIT Chennai '17 · Stripe", badge: 'Open to mentor', badgeTone: 'green', initials: 'PV' },
+  { kind: 'alumni', title: 'Rohan Kumar', subtitle: "VIT AP '21 · Microsoft", badge: 'New job posted', badgeTone: 'blue', initials: 'RK' },
+];
+
 const Home: React.FC = () => {
+  const [feed, setFeed] = useState<FeedItem[]>(FALLBACK_FEED);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/home/feed');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled && Array.isArray(data.items) && data.items.length > 0) {
+          // Pad with fallback if API returned <3 items so card stays full
+          const merged = [...data.items];
+          for (let i = 0; merged.length < 3 && i < FALLBACK_FEED.length; i++) {
+            if (!merged.some((m) => m.title === FALLBACK_FEED[i].title)) merged.push(FALLBACK_FEED[i]);
+          }
+          setFeed(merged.slice(0, 3));
+        }
+      } catch {/* silent — fallback is fine */}
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
   return (
     <>
       {/* ============================================================ */}
@@ -112,31 +150,18 @@ const Home: React.FC = () => {
                     </span>
                   </div>
 
-                  <ActivityRow
-                    avatarBg="#0A2A5E"
-                    initials="AS"
-                    title="Aditya Sharma"
-                    sub="VIT Vellore '19 · Razorpay"
-                    badge="Open to refer"
-                    badgeTone="purple"
-                  />
-                  <ActivityRow
-                    avatarBg="#0A2A5E"
-                    initials="PV"
-                    title="Priya Venkatesh"
-                    sub="VIT Chennai '17 · Stripe"
-                    badge="Open to mentor"
-                    badgeTone="green"
-                  />
-                  <ActivityRow
-                    avatarBg="#0A2A5E"
-                    initials="RK"
-                    title="Rohan Kumar"
-                    sub="VIT AP '21 · Microsoft"
-                    badge="New job posted"
-                    badgeTone="blue"
-                    last
-                  />
+                  {feed.map((item, i) => (
+                    <ActivityRow
+                      key={`${item.kind}-${item.title}`}
+                      avatarBg="#0A2A5E"
+                      initials={item.initials}
+                      title={item.title}
+                      sub={item.subtitle}
+                      badge={item.badge}
+                      badgeTone={item.badgeTone}
+                      last={i === feed.length - 1}
+                    />
+                  ))}
 
                   <Link
                     href="/network"
@@ -359,13 +384,14 @@ function ActivityRow({
   title: string;
   sub: string;
   badge: string;
-  badgeTone: 'green' | 'purple' | 'blue';
+  badgeTone: 'green' | 'purple' | 'blue' | 'amber';
   last?: boolean;
 }) {
   const tones: Record<string, string> = {
     green: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     purple: 'bg-purple-50 text-purple-700 border-purple-200',
     blue: 'bg-blue-50 text-blue-700 border-blue-200',
+    amber: 'bg-amber-50 text-amber-800 border-amber-200',
   };
   return (
     <div className={`flex items-center gap-3 py-3 ${last ? '' : 'border-b border-neutral-100'}`}>
