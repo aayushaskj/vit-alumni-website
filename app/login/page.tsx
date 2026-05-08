@@ -118,23 +118,31 @@ function LoginPageInner() {
               },
               elements: {
                 rootBox: 'w-full',
-                card: 'shadow-none border-0 px-0 py-0 bg-transparent',
+                cardBox: 'shadow-none border-0 bg-transparent w-full',
+                card: 'shadow-none border-0 bg-transparent p-0 w-full',
+                header: 'hidden',
                 headerTitle: 'hidden',
                 headerSubtitle: 'hidden',
+                main: 'gap-4',
+                socialButtons: 'gap-2',
                 socialButtonsBlockButton:
-                  'border border-neutral-200 hover:bg-neutral-50 normal-case font-medium text-sm h-11 rounded-lg',
+                  'border border-neutral-200 hover:bg-neutral-50 normal-case font-medium text-sm h-11 rounded-lg shadow-none',
                 socialButtonsBlockButtonText: 'font-medium',
+                dividerRow: 'my-2',
                 dividerLine: 'bg-neutral-200',
-                dividerText: 'text-neutral-500 text-xs uppercase tracking-wide',
+                dividerText: 'text-neutral-400 text-[11px] uppercase tracking-widest',
+                form: 'gap-3',
+                formFieldRow: 'gap-1.5',
                 formFieldLabel: 'text-sm font-medium text-neutral-700',
                 formFieldInput:
-                  'h-11 rounded-lg border border-neutral-300 focus:border-primary-700 focus:ring-1 focus:ring-primary-700',
+                  'h-11 rounded-lg border border-neutral-300 focus:border-[#0A2A5E] focus:ring-1 focus:ring-[#0A2A5E] shadow-none',
                 formButtonPrimary:
-                  'h-11 rounded-lg font-medium normal-case bg-primary-700 hover:bg-primary-800 text-white shadow-sm',
+                  'h-11 rounded-lg font-semibold normal-case bg-[#0A2A5E] hover:bg-[#082149] text-white shadow-none w-full',
+                formButtonPrimaryArrow: 'hidden',
                 footer: 'hidden',
                 footerAction: 'hidden',
-                identityPreviewEditButton: 'text-primary-700',
-                formResendCodeLink: 'text-primary-700',
+                identityPreviewEditButton: 'text-[#0A2A5E]',
+                formResendCodeLink: 'text-[#0A2A5E]',
               },
             }}
           />

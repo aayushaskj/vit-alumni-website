@@ -66,13 +66,14 @@ export default function MentorshipPage() {
   // Removed forced redirect — now browsable when logged out
 
   useEffect(() => {
-    if (!isLoaded || !isSignedIn) return;
+    if (!isLoaded) return;
     let cancelled = false;
     (async () => {
       setLoading(true);
       setError(null);
       try {
-        const token = await getToken();
+        // Public browse: send token if signed in, but don't gate the fetch on it
+        const token = isSignedIn ? await getToken() : null;
         const res = await fetch('/api/alumni?limit=200', {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
