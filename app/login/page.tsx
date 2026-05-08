@@ -124,10 +124,15 @@ function LoginPageInner() {
                 headerTitle: 'hidden',
                 headerSubtitle: 'hidden',
                 main: 'gap-3',
-                socialButtons: 'gap-2',
+                socialButtons: 'gap-3 flex flex-col',
                 socialButtonsBlockButton:
-                  'border border-neutral-200 hover:bg-neutral-50 normal-case font-medium text-sm h-12 rounded-lg shadow-none w-full',
-                socialButtonsBlockButtonText: 'font-medium',
+                  'group relative flex items-center justify-center gap-3 w-full h-12 rounded-xl ' +
+                  'border border-neutral-200 bg-white text-neutral-900 ' +
+                  'hover:border-neutral-900 hover:bg-neutral-50 hover:-translate-y-px ' +
+                  'transition-all shadow-[0_1px_2px_rgba(15,23,42,0.04)] ' +
+                  'normal-case font-semibold text-[15px]',
+                socialButtonsBlockButtonText: 'font-semibold text-neutral-900',
+                socialButtonsProviderIcon: 'w-5 h-5',
                 // Hide the email/password form entirely — social login only.
                 divider: 'hidden',
                 dividerRow: 'hidden',
