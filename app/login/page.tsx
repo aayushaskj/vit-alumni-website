@@ -11,12 +11,14 @@ export default function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectUrl = searchParams.get('redirect_url') || '/profile';
+  // After auth, route through onboarding — it auto-skips for completed profiles.
+  const postAuthUrl = `/onboarding?redirect_url=${encodeURIComponent(redirectUrl)}`;
 
   useEffect(() => {
     if (isLoaded && isSignedIn) {
-      router.replace(redirectUrl);
+      router.replace(postAuthUrl);
     }
-  }, [isLoaded, isSignedIn, router, redirectUrl]);
+  }, [isLoaded, isSignedIn, router, postAuthUrl]);
 
   return (
     <div className="min-h-screen bg-white flex flex-col lg:flex-row">
@@ -88,7 +90,7 @@ export default function LoginPage() {
           <SignIn
             routing="hash"
             signUpUrl="/login?mode=signup"
-            fallbackRedirectUrl={redirectUrl}
+            fallbackRedirectUrl={postAuthUrl}
             appearance={{
               variables: {
                 colorPrimary: '#0A2A5E',
