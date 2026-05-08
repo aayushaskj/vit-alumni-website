@@ -23,6 +23,9 @@ const Header = () => {
     { name: 'Jobs & Internships', href: '/jobs' },
     { name: 'Events', href: '/events' },
     { name: 'Mentorship', href: '/mentorship' },
+    { name: 'Office Bearers', href: '/office-bearers' },
+    { name: 'Alumni Map', href: '/alumni-map' },
+    { name: 'Exclusive Offers', href: '/offers' },
   ];
 
   if (!isLoaded) {
