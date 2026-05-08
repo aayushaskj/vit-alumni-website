@@ -14,6 +14,7 @@ import {
   ExternalLink,
   X,
 } from 'lucide-react';
+import ExternalJobsFeed from '@/components/ExternalJobsFeed';
 
 interface Job {
   id: string;
@@ -252,9 +253,7 @@ export default function JobsPage() {
         <div>
           <h1 className="text-3xl font-bold text-gray-900 mb-1">Jobs & Internships</h1>
           <p className="text-gray-600">
-            {jobs.length === 0
-              ? 'No jobs posted yet. Be the first!'
-              : `Showing ${filtered.length} job${filtered.length === 1 ? '' : 's'}.`}
+            Real openings from top tech companies + roles posted by VIT alumni.
           </p>
         </div>
         <button
@@ -264,6 +263,23 @@ export default function JobsPage() {
           <Plus className="w-4 h-4" />
           Post a job
         </button>
+      </div>
+
+      {/* Live external openings */}
+      <ExternalJobsFeed />
+
+      {/* Posted by VIT alumni */}
+      <div className="mb-4">
+        <h2 className="text-xl font-semibold text-gray-900 mb-1">
+          Posted by VIT alumni
+        </h2>
+        <p className="text-sm text-gray-600">
+          {jobs.length === 0
+            ? 'No alumni-posted jobs yet. Be the first!'
+            : `${filtered.length} job${filtered.length === 1 ? '' : 's'} from fellow VITians${
+                jobs.length === filtered.length ? '' : ` (of ${jobs.length} total)`
+              } — request a referral with one click.`}
+        </p>
       </div>
 
       <div className="bg-white rounded-xl border border-gray-200 p-4 mb-6 flex flex-col md:flex-row gap-3 md:items-center">
