@@ -211,7 +211,7 @@ function MessagesInner() {
                 conversationId={activeId}
                 meId={me.id}
                 onBack={() => setActiveId(null)}
-                onMessageSent={() => loadConvs()}
+                onMessageSent={loadConvs}
                 otherUser={active?.otherUser || null}
               />
             ) : (

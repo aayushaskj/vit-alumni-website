@@ -1,5 +1,6 @@
 'use client';
 
+import { useCallback, useMemo } from 'react';
 import { useAuth } from '@clerk/nextjs';
 
 export class ApiError extends Error {
@@ -15,7 +16,10 @@ export class ApiError extends Error {
 export function useApi() {
   const { getToken } = useAuth();
 
-  async function apiFetch<T = unknown>(
+  // getToken from Clerk is stable across renders, so this callback is too —
+  // critical: any consumer that puts `apiFetch` in a useEffect/useCallback
+  // dependency array would otherwise re-fire on every render.
+  const apiFetch = useCallback(async function <T = unknown>(
     path: string,
     options: RequestInit = {}
   ): Promise<T> {
@@ -40,7 +44,8 @@ export function useApi() {
 
     if (res.status === 204) return undefined as T;
     return res.json();
-  }
+  }, [getToken]);
 
-  return { apiFetch };
+  // Memoize the wrapper object so its identity is also stable.
+  return useMemo(() => ({ apiFetch }), [apiFetch]);
 }
