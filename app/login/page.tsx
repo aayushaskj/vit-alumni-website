@@ -1,50 +1,134 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useAuth } from '@clerk/nextjs';
-import { SignIn } from '@clerk/nextjs';
+import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import { useAuth, SignIn } from '@clerk/nextjs';
 import { useEffect } from 'react';
+import { GraduationCap, Users, Briefcase, Sparkles } from 'lucide-react';
 
 export default function LoginPage() {
   const { isSignedIn, isLoaded } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectUrl = searchParams.get('redirect_url') || '/profile';
 
   useEffect(() => {
     if (isLoaded && isSignedIn) {
-      router.replace('/profile');
+      router.replace(redirectUrl);
     }
-  }, [isLoaded, isSignedIn, router]);
+  }, [isLoaded, isSignedIn, router, redirectUrl]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary-50 to-secondary-50 flex items-center justify-center py-12 px-4">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-neutral-800">VIT Alumni Association</h1>
-          <p className="text-neutral-600">Connect with your alma mater</p>
+    <div className="min-h-screen bg-white flex flex-col lg:flex-row">
+      {/* Left: brand panel — hidden on mobile, full half on desktop */}
+      <div
+        className="hidden lg:flex lg:w-1/2 relative overflow-hidden text-white p-12 flex-col justify-between"
+        style={{ background: 'linear-gradient(135deg, #0A2A5E 0%, #082149 100%)' }}
+      >
+        <div>
+          <Link href="/" className="inline-flex items-center gap-2 text-white/90 hover:text-white">
+            <GraduationCap className="w-5 h-5" />
+            <span className="font-semibold">VIT Alumni Network</span>
+          </Link>
         </div>
 
-        <div className="flex justify-center w-full">
+        <div className="max-w-md">
+          <h2 className="text-3xl font-semibold leading-tight mb-3">
+            Reconnect with your alma mater.
+          </h2>
+          <p className="text-white/80 text-base leading-relaxed mb-10">
+            The home for VITians — find classmates, request referrals at top
+            companies, attend city meetups, mentor the next batch.
+          </p>
+
+          <ul className="space-y-3 text-sm">
+            <li className="flex items-center gap-3 text-white/90">
+              <span className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
+                <Users className="w-4 h-4" />
+              </span>
+              Discover thousands of VIT alumni worldwide
+            </li>
+            <li className="flex items-center gap-3 text-white/90">
+              <span className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
+                <Briefcase className="w-4 h-4" />
+              </span>
+              Real openings + warm referrals from VITians
+            </li>
+            <li className="flex items-center gap-3 text-white/90">
+              <span className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
+                <Sparkles className="w-4 h-4" />
+              </span>
+              Exclusive perks worth ₹50,000+ for VITians
+            </li>
+          </ul>
+        </div>
+
+        <div className="text-xs text-white/50">
+          © {new Date().getFullYear()} VIT Alumni Association
+        </div>
+      </div>
+
+      {/* Right: sign-in panel */}
+      <div className="flex-1 flex flex-col items-center justify-center px-6 py-10 lg:py-12">
+        <div className="w-full max-w-sm">
+          <div className="lg:hidden mb-8 text-center">
+            <Link href="/" className="inline-flex items-center gap-2 text-neutral-700">
+              <GraduationCap className="w-5 h-5 text-primary-700" />
+              <span className="font-semibold">VIT Alumni Network</span>
+            </Link>
+          </div>
+
+          <div className="mb-7 text-center lg:text-left">
+            <h1 className="text-2xl font-semibold text-neutral-900 mb-1.5">Welcome</h1>
+            <p className="text-sm text-neutral-600">
+              Sign in or create your account to continue.
+            </p>
+          </div>
+
           <SignIn
             routing="hash"
             signUpUrl="/login?mode=signup"
-            fallbackRedirectUrl="/profile"
+            fallbackRedirectUrl={redirectUrl}
             appearance={{
+              variables: {
+                colorPrimary: '#0A2A5E',
+                colorText: '#0F172A',
+                colorTextSecondary: '#64748B',
+                colorBackground: '#ffffff',
+                colorInputBackground: '#ffffff',
+                colorInputText: '#0F172A',
+                fontFamily: 'inherit',
+                borderRadius: '0.625rem',
+              },
               elements: {
                 rootBox: 'w-full',
-                card: 'shadow-none border border-gray-200',
-                formButtonPrimary: 'bg-blue-600 hover:bg-blue-700 text-sm normal-case',
+                card: 'shadow-none border-0 px-0 py-0 bg-transparent',
+                headerTitle: 'hidden',
+                headerSubtitle: 'hidden',
+                socialButtonsBlockButton:
+                  'border border-neutral-200 hover:bg-neutral-50 normal-case font-medium text-sm h-11 rounded-lg',
+                socialButtonsBlockButtonText: 'font-medium',
+                dividerLine: 'bg-neutral-200',
+                dividerText: 'text-neutral-500 text-xs uppercase tracking-wide',
+                formFieldLabel: 'text-sm font-medium text-neutral-700',
+                formFieldInput:
+                  'h-11 rounded-lg border border-neutral-300 focus:border-primary-700 focus:ring-1 focus:ring-primary-700',
+                formButtonPrimary:
+                  'h-11 rounded-lg font-medium normal-case bg-primary-700 hover:bg-primary-800 text-white shadow-sm',
+                footer: 'hidden',
+                footerAction: 'hidden',
+                identityPreviewEditButton: 'text-primary-700',
+                formResendCodeLink: 'text-primary-700',
               },
             }}
           />
-        </div>
 
-        <div className="mt-8 text-center">
-          <p className="text-sm text-neutral-500">
-            By using VIT Alumni Network, you agree to our{' '}
-            <a href="/terms" className="text-primary-600 hover:text-primary-700">Terms</a>
+          <div className="mt-6 text-center text-xs text-neutral-500">
+            By continuing, you agree to our{' '}
+            <a href="/terms" className="text-neutral-700 hover:text-neutral-900 underline">Terms</a>
             {' '}and{' '}
-            <a href="/privacy" className="text-primary-600 hover:text-primary-700">Privacy Policy</a>.
-          </p>
+            <a href="/privacy" className="text-neutral-700 hover:text-neutral-900 underline">Privacy Policy</a>.
+          </div>
         </div>
       </div>
     </div>

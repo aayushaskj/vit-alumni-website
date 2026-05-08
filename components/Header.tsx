@@ -18,13 +18,10 @@ const Header = () => {
   const router = useRouter();
 
   const navigationItems = [
-    { name: 'Home', href: '/' },
-    { name: 'Alumni Network', href: '/network' },
-    { name: 'Jobs & Internships', href: '/jobs' },
+    { name: 'Network', href: '/network' },
+    { name: 'Jobs', href: '/jobs' },
     { name: 'Events', href: '/events' },
     { name: 'Mentorship', href: '/mentorship' },
-    { name: 'Office Bearers', href: '/office-bearers' },
-    { name: 'Alumni Map', href: '/alumni-map' },
     { name: 'Perks', href: '/offers' },
   ];
 
