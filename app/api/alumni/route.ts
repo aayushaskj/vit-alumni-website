@@ -59,6 +59,7 @@ export async function GET(req: Request) {
         isVerified: alumniProfiles.isVerified,
         isOpenToMentor: alumniProfiles.isOpenToMentor,
         isOpenToReferrals: alumniProfiles.isOpenToReferrals,
+        lastActiveAt: alumniProfiles.lastActiveAt,
       })
       .from(alumniProfiles)
       .where(and(...conds))

@@ -161,37 +161,37 @@ export default function ProfilePage() {
     .toUpperCase();
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
+    <div className="max-w-4xl mx-auto px-4 py-6 sm:py-8">
       {/* Header card */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden mb-6">
-        <div className="h-32 bg-gradient-to-r from-blue-600 to-indigo-600"></div>
-        <div className="px-6 pb-6">
-          <div className="flex items-end gap-4 -mt-12">
+        <div className="h-24 sm:h-32" style={{ background: 'linear-gradient(135deg, #0A2A5E 0%, #082149 100%)' }}></div>
+        <div className="px-4 sm:px-6 pb-6">
+          <div className="flex flex-col sm:flex-row sm:items-end gap-3 sm:gap-4 -mt-10 sm:-mt-12">
             {profile.profileImageUrl || clerkUser?.imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={profile.profileImageUrl || clerkUser?.imageUrl}
                 alt={profile.fullName}
-                className="w-24 h-24 rounded-full border-4 border-white shadow-md object-cover bg-white"
+                className="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-4 border-white shadow-md object-cover bg-white"
               />
             ) : (
-              <div className="w-24 h-24 rounded-full border-4 border-white shadow-md bg-blue-100 text-blue-700 flex items-center justify-center text-2xl font-bold">
+              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-4 border-white shadow-md bg-blue-100 text-blue-700 flex items-center justify-center text-2xl font-bold">
                 {initials}
               </div>
             )}
-            <div className="pb-2">
-              <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+            <div className="sm:pb-2 min-w-0 flex-1">
+              <h1 className="text-xl sm:text-2xl font-bold text-gray-900 flex items-center gap-2 break-words">
                 {profile.fullName}
-                {profile.isVerified && <CheckCircle2 className="w-5 h-5 text-blue-600" />}
+                {profile.isVerified && <CheckCircle2 className="w-5 h-5 text-blue-600 flex-shrink-0" />}
               </h1>
-              <p className="text-gray-600 text-sm flex items-center gap-1">
-                <Mail className="w-4 h-4" />
-                {profile.email}
+              <p className="text-gray-600 text-sm flex items-center gap-1 truncate">
+                <Mail className="w-4 h-4 flex-shrink-0" />
+                <span className="truncate">{profile.email}</span>
               </p>
             </div>
           </div>
 
-          <div className="mt-4 flex items-center gap-6 text-sm text-gray-600">
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-600">
             <span className="flex items-center gap-1"><GraduationCap className="w-4 h-4" /> VIT {profile.campus}</span>
             {profile.batchYear && <span>Class of {profile.batchYear}</span>}
             {profile.currentCompany && (
@@ -219,7 +219,7 @@ export default function ProfilePage() {
       </div>
 
       {/* Edit form */}
-      <form onSubmit={handleSave} className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 space-y-6">
+      <form onSubmit={handleSave} className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6 space-y-6">
         <h2 className="text-lg font-semibold text-gray-900">Edit your profile</h2>
 
         {error && (
