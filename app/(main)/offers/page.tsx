@@ -152,20 +152,48 @@ export default function PerksPage() {
   const [selectedCategory, setSelectedCategory] = useState<(typeof CATEGORIES)[number]>('All');
   const filteredPerks = selectedCategory === 'All' ? PERKS : PERKS.filter((p) => p.category === selectedCategory);
 
+  const totalValue = '₹50,000+';
+
   return (
     <>
-      <section className="bg-gradient-to-r from-primary-700 to-primary-800 text-white py-16">
-        <div className="container-custom">
-          <div className="flex items-center gap-2 text-sm text-white/80 mb-3">
-            <Sparkles className="w-4 h-4" />
-            <span>Perks for VITians</span>
+      <section
+        className="relative text-white overflow-hidden"
+        style={{ background: 'linear-gradient(135deg, #0A2A5E 0%, #082149 60%, #0A1A36 100%)' }}
+      >
+        <div className="absolute -top-32 -right-32 w-[500px] h-[500px] rounded-full bg-amber-400/10 blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-40 -left-32 w-[600px] h-[600px] rounded-full bg-blue-400/10 blur-3xl pointer-events-none" />
+        <div
+          className="absolute inset-0 opacity-[0.05] pointer-events-none"
+          style={{
+            backgroundImage:
+              'linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)',
+            backgroundSize: '40px 40px',
+          }}
+        />
+        <div className="container-custom relative z-10 py-16 sm:py-20">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
+            <div className="lg:col-span-8">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur border border-white/15 text-xs font-medium mb-4">
+                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                Hand-picked partner deals
+              </div>
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-tight mb-3">
+                Perks of being a VITian.
+              </h1>
+              <p className="text-base sm:text-lg text-white/75 max-w-2xl leading-relaxed">
+                Real deals from real founders — credits on Sarvam AI, free Wispr Flow Pro, big discounts on parent-care, and more on the way.
+              </p>
+            </div>
+            <div className="lg:col-span-4 flex lg:justify-end">
+              <div className="bg-white/10 backdrop-blur border border-white/15 rounded-2xl p-5 inline-flex items-center gap-4">
+                <div className="text-3xl">🎁</div>
+                <div>
+                  <p className="text-3xl font-bold text-amber-300 leading-none">{totalValue}</p>
+                  <p className="text-xs text-white/65 mt-1">in deals you can use today</p>
+                </div>
+              </div>
+            </div>
           </div>
-          <h1 className="text-3xl md:text-4xl font-bold mb-4 text-white">
-            Perks of being a VIT alumnus
-          </h1>
-          <p className="text-xl text-white font-medium max-w-2xl">
-            Hand-picked deals on AI tools, health protocols, and productivity software — exclusively for the VIT Alumni community.
-          </p>
         </div>
       </section>
 
@@ -174,19 +202,26 @@ export default function PerksPage() {
           {/* Category filter */}
           <div className="flex overflow-x-auto pb-3 mb-6 -mx-4 px-4 scrollbar-hide">
             <div className="flex space-x-2">
-              {CATEGORIES.map((c) => (
-                <button
-                  key={c}
-                  className={`whitespace-nowrap px-4 py-2 rounded-full text-sm font-medium ${
-                    selectedCategory === c
-                      ? 'bg-primary-600 text-white'
-                      : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
-                  }`}
-                  onClick={() => setSelectedCategory(c)}
-                >
-                  {c}
-                </button>
-              ))}
+              {CATEGORIES.map((c) => {
+                const count = c === 'All' ? PERKS.length : PERKS.filter((p) => p.category === c).length;
+                return (
+                  <button
+                    key={c}
+                    className={`whitespace-nowrap px-3.5 py-1.5 rounded-full text-sm font-medium border transition ${
+                      selectedCategory === c
+                        ? 'text-white border-transparent'
+                        : 'bg-white text-neutral-700 border-neutral-300 hover:bg-neutral-50'
+                    }`}
+                    style={selectedCategory === c ? { backgroundColor: '#0A2A5E' } : undefined}
+                    onClick={() => setSelectedCategory(c)}
+                  >
+                    {c}
+                    <span className={`ml-1.5 text-[11px] ${selectedCategory === c ? 'text-white/70' : 'text-neutral-400'}`}>
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -206,34 +241,48 @@ export default function PerksPage() {
       </section>
 
       {/* Submit a perk */}
-      <section className="py-12 bg-neutral-50">
+      <section className="py-16 bg-neutral-50 border-t border-neutral-100">
         <div className="container-custom">
-          <div className="bg-white rounded-lg shadow-sm p-6 md:p-8">
-            <div className="flex flex-col md:flex-row gap-8 items-center">
-              <div className="flex-1">
-                <h2 className="text-2xl font-bold mb-3">Run a company? Add a perk for VITians.</h2>
-                <p className="text-neutral-600 mb-5">
-                  If you run a startup or product that VIT alumni would love, give them an exclusive deal here. Hundreds of engineers, founders, and operators see this page.
-                </p>
-                <a
-                  href="mailto:perks@vitalumni.com?subject=New%20Perk%20Submission%20-%20VIT%20Alumni&body=Hi%20VIT%20Alumni%20Team%2C%0A%0AI%27d%20like%20to%20add%20a%20perk%20for%20the%20VIT%20alumni%20community.%0A%0ACompany%3A%20%0AYour%20Name%20%26%20Role%3A%20%0AYour%20VIT%20batch%20(if%20applicable)%3A%20%0A%0APerk%20Details%3A%0A-%20Headline%3A%20%0A-%20Description%3A%20%0A-%20Discount%2FBenefit%3A%20%0A-%20Promo%20code%20or%20claim%20URL%3A%20%0A-%20Validity%3A%20%0A%0AThanks%2C%0A"
-                  className="btn btn-primary inline-block"
-                >
-                  Submit a perk
-                </a>
-              </div>
-              <div className="flex-1">
-                <h2 className="text-2xl font-bold mb-3">Want a partnership instead?</h2>
-                <p className="text-neutral-600 mb-5">
-                  Beyond perks — events, hiring drives, hackathons, sponsorships. Let&apos;s talk.
-                </p>
-                <a
-                  href="mailto:perks@vitalumni.com?subject=Partnership%20Inquiry%20-%20VIT%20Alumni&body=Hi%20VIT%20Alumni%20Team%2C%0A%0AInterested%20in%20a%20partnership.%0A%0ACompany%3A%20%0AYour%20Name%20%26%20Role%3A%20%0A%0APartnership%20Type%3A%20%0AGoal%3A%20%0A%0AThanks%2C%0A"
-                  className="btn btn-outline"
-                >
-                  Contact us
-                </a>
-              </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="bg-white rounded-2xl border border-neutral-200 p-7 hover:shadow-md transition">
+              <p className="text-sm font-semibold uppercase tracking-wider mb-2" style={{ color: '#0A2A5E' }}>
+                Founders
+              </p>
+              <h2 className="text-xl sm:text-2xl font-bold text-neutral-900 mb-3 leading-tight">
+                Run a company? Add a perk for VITians.
+              </h2>
+              <p className="text-sm sm:text-base text-neutral-600 mb-5 leading-relaxed">
+                If you run a startup or product VIT alumni would love, give them an
+                exclusive deal here. Engineers, founders, and operators read this page.
+              </p>
+              <a
+                href="mailto:perks@vitalumni.com?subject=New%20Perk%20Submission%20-%20VIT%20Alumni&body=Hi%20VIT%20Alumni%20Team%2C%0A%0AI%27d%20like%20to%20add%20a%20perk%20for%20the%20VIT%20alumni%20community.%0A%0ACompany%3A%20%0AYour%20Name%20%26%20Role%3A%20%0AYour%20VIT%20batch%20(if%20applicable)%3A%20%0A%0APerk%20Details%3A%0A-%20Headline%3A%20%0A-%20Description%3A%20%0A-%20Discount%2FBenefit%3A%20%0A-%20Promo%20code%20or%20claim%20URL%3A%20%0A-%20Validity%3A%20%0A%0AThanks%2C%0A"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg font-semibold text-sm text-white hover:opacity-90"
+                style={{ backgroundColor: '#0A2A5E' }}
+              >
+                Submit a perk
+                <Mail className="w-4 h-4" />
+              </a>
+            </div>
+            <div className="rounded-2xl p-7 text-white" style={{ background: 'linear-gradient(135deg, #0A2A5E 0%, #082149 100%)' }}>
+              <p className="text-sm font-semibold uppercase tracking-wider mb-2 text-amber-300">
+                Bigger ideas
+              </p>
+              <h2 className="text-xl sm:text-2xl font-bold mb-3 leading-tight">
+                Want a partnership instead?
+              </h2>
+              <p className="text-sm sm:text-base text-white/75 mb-5 leading-relaxed">
+                Events, hiring drives, hackathons, sponsorships. We're open to anything that
+                helps VITians and your team. Let's talk.
+              </p>
+              <a
+                href="mailto:perks@vitalumni.com?subject=Partnership%20Inquiry%20-%20VIT%20Alumni&body=Hi%20VIT%20Alumni%20Team%2C%0A%0AInterested%20in%20a%20partnership.%0A%0ACompany%3A%20%0AYour%20Name%20%26%20Role%3A%20%0A%0APartnership%20Type%3A%20%0AGoal%3A%20%0A%0AThanks%2C%0A"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg font-semibold text-sm text-neutral-900 hover:opacity-90"
+                style={{ backgroundColor: '#FBBF24' }}
+              >
+                Contact us
+                <Mail className="w-4 h-4" />
+              </a>
             </div>
           </div>
         </div>

@@ -221,53 +221,89 @@ export default function EventsPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-1">Events</h1>
-          <p className="text-gray-600">
-            {events.length === 0
-              ? 'No events scheduled yet. Be the first to organize!'
-              : `Showing ${filtered.length} event${filtered.length === 1 ? '' : 's'}.`}
-          </p>
-        </div>
-        <button
-          onClick={() => {
-            if (!isSignedIn) {
-              router.push(`/login?redirect_url=${encodeURIComponent(window.location.pathname)}`);
-            } else {
-              setShowCreateModal(true);
-            }
+    <>
+      {/* HERO */}
+      <section
+        className="relative text-white overflow-hidden"
+        style={{ background: 'linear-gradient(135deg, #0A2A5E 0%, #082149 60%, #0A1A36 100%)' }}
+      >
+        <div className="absolute -top-32 -right-32 w-[500px] h-[500px] rounded-full bg-amber-400/10 blur-3xl pointer-events-none" />
+        <div
+          className="absolute inset-0 opacity-[0.05] pointer-events-none"
+          style={{
+            backgroundImage:
+              'linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)',
+            backgroundSize: '40px 40px',
           }}
-          className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-lg text-sm font-medium"
-        >
-          <Plus className="w-4 h-4" />
-          Create event
-        </button>
-      </div>
+        />
+        <div className="container-custom relative z-10 py-12 sm:py-16">
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur border border-white/15 text-xs font-medium mb-4">
+                <Calendar className="w-3.5 h-3.5 text-amber-300" />
+                Where VITians actually meet
+              </div>
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-tight mb-2">
+                Events & meetups
+              </h1>
+              <p className="text-base sm:text-lg text-white/75 max-w-2xl">
+                {events.length === 0
+                  ? 'No events scheduled yet. Be the first VITian to host one in your city.'
+                  : `${filtered.length} ${filtered.length === 1 ? 'event' : 'events'} coming up — RSVP and we'll send you a calendar reminder.`}
+              </p>
+            </div>
+            <button
+              onClick={() => {
+                if (!isSignedIn) {
+                  router.push(`/login?redirect_url=${encodeURIComponent(window.location.pathname)}`);
+                } else {
+                  setShowCreateModal(true);
+                }
+              }}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-neutral-900 hover:opacity-90 transition shadow-lg shadow-amber-500/20 self-start"
+              style={{ backgroundColor: '#FBBF24' }}
+            >
+              <Plus className="w-4 h-4" />
+              Host an event
+            </button>
+          </div>
+        </div>
+      </section>
 
-      <div className="bg-white rounded-xl border border-gray-200 p-4 mb-6 flex flex-col md:flex-row gap-3 md:items-center">
+      <div className="max-w-7xl mx-auto px-4 py-8">
+        <div className="bg-white rounded-xl border border-neutral-200 p-3 sm:p-4 mb-6 flex flex-col md:flex-row gap-3 md:items-center">
         <div className="flex-1 relative">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
           <input
             type="search"
             value={search}
             onChange={(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => { setSearch(e.target.value); setPage(1); }}
-            placeholder="Search by title, location, or keywords…"
-            className="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            placeholder="Search title, city, or keyword…"
+            className="w-full pl-9 pr-3 py-2 rounded-lg border border-neutral-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#0A2A5E]"
           />
         </div>
-        <select
-          value={typeFilter}
-          onChange={(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => { setTypeFilter(e.target.value); setPage(1); }}
-          className="px-3 py-2 rounded-lg border border-gray-300 text-sm bg-white"
-        >
-          <option value="">All types</option>
-          <option value="meetup">Meetup</option>
-          <option value="reunion">Reunion</option>
-          <option value="webinar">Webinar</option>
-          <option value="workshop">Workshop</option>
-        </select>
+        <div className="flex flex-wrap gap-2">
+          {[
+            { id: '', label: 'All' },
+            { id: 'meetup', label: 'Meetups' },
+            { id: 'reunion', label: 'Reunions' },
+            { id: 'webinar', label: 'Webinars' },
+            { id: 'workshop', label: 'Workshops' },
+          ].map((opt) => (
+            <button
+              key={opt.id}
+              onClick={() => { setTypeFilter(opt.id); setPage(1); }}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium border transition ${
+                typeFilter === opt.id
+                  ? 'text-white border-transparent'
+                  : 'bg-white text-neutral-700 border-neutral-300 hover:bg-neutral-50'
+              }`}
+              style={typeFilter === opt.id ? { backgroundColor: '#0A2A5E' } : undefined}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {error && (
@@ -473,7 +509,8 @@ export default function EventsPage() {
           </div>
         </Modal>
       )}
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -489,80 +526,111 @@ function EventCard({
   rsvpLoading: boolean;
 }) {
   const startDate = new Date(event.startsAt);
-  const endDate = event.endsAt ? new Date(event.endsAt) : null;
+  const monthShort = startDate.toLocaleDateString([], { month: 'short' }).toUpperCase();
+  const day = startDate.getDate();
+  const weekday = startDate.toLocaleDateString([], { weekday: 'short' });
+  const time = startDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
-  const isSameDay = endDate && startDate.toDateString() === endDate.toDateString();
+  const typeLabel = event.eventType.charAt(0).toUpperCase() + event.eventType.slice(1);
+
+  const isPast = startDate.getTime() < Date.now();
+  const goingCapped = event.maxAttendees && event.rsvpCount >= event.maxAttendees;
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-md transition-shadow">
-      {event.coverImageUrl && (
-        <div className="h-40 bg-gradient-to-r from-blue-400 to-blue-600 overflow-hidden">
+    <div className="bg-white rounded-2xl border border-neutral-200 overflow-hidden hover:shadow-lg hover:border-neutral-300 transition-all group">
+      {/* Cover with date stamp overlay */}
+      <div className="relative h-32 sm:h-36 overflow-hidden" style={{ background: 'linear-gradient(135deg, #0A2A5E 0%, #082149 100%)' }}>
+        {event.coverImageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={event.coverImageUrl}
             alt={event.title}
-            className="w-full h-full object-cover"
+            className="w-full h-full object-cover opacity-70 group-hover:scale-105 transition-transform duration-500"
           />
-        </div>
-      )}
-      <div className="p-5">
-        <div className="flex items-start justify-between mb-3">
-          <div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-1">{event.title}</h3>
-            <p className="text-sm text-gray-600 line-clamp-2">{event.description}</p>
+        ) : (
+          <div
+            className="absolute inset-0 opacity-20"
+            style={{
+              backgroundImage:
+                'linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)',
+              backgroundSize: '24px 24px',
+            }}
+          />
+        )}
+        <div className="absolute top-3 left-3 bg-white rounded-lg shadow-lg overflow-hidden text-center w-14">
+          <div className="text-[10px] font-bold tracking-wider px-1.5 py-0.5 text-white" style={{ backgroundColor: '#0A2A5E' }}>
+            {monthShort}
           </div>
-          <span className="text-xs px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-medium whitespace-nowrap">
-            {event.eventType.charAt(0).toUpperCase() + event.eventType.slice(1)}
+          <div className="text-xl font-bold text-neutral-900 leading-tight pt-0.5">{day}</div>
+          <div className="text-[9px] text-neutral-500 uppercase pb-1">{weekday}</div>
+        </div>
+        <span className="absolute top-3 right-3 text-[10px] px-2 py-0.5 rounded-full font-semibold uppercase tracking-wider bg-white/90 text-neutral-900">
+          {typeLabel}
+        </span>
+        {isPast && (
+          <span className="absolute bottom-3 right-3 text-[10px] px-2 py-0.5 rounded-full font-semibold uppercase tracking-wider bg-neutral-900/80 text-white">
+            Past
           </span>
-        </div>
+        )}
+      </div>
 
-        <div className="space-y-2 text-sm text-gray-600 mb-4">
+      <div className="p-5">
+        <h3 className="text-lg font-semibold text-neutral-900 mb-1.5 leading-tight">{event.title}</h3>
+        {event.description && (
+          <p className="text-sm text-neutral-600 line-clamp-2 mb-4 leading-relaxed">{event.description}</p>
+        )}
+
+        <div className="space-y-1.5 text-sm text-neutral-600 mb-4">
           <div className="flex items-center gap-1.5">
-            <Clock className="w-4 h-4 flex-shrink-0" />
-            <span>
-              {startDate.toLocaleDateString()} at {startDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-              {endDate && !isSameDay && ` - ${endDate.toLocaleDateString()}`}
-            </span>
+            <Clock className="w-3.5 h-3.5 flex-shrink-0 text-neutral-400" />
+            <span>{time}</span>
           </div>
-
           {event.isVirtual ? (
             <div className="flex items-center gap-1.5">
-              <MapPin className="w-4 h-4 flex-shrink-0" />
-              <span>Virtual</span>
+              <MapPin className="w-3.5 h-3.5 flex-shrink-0 text-neutral-400" />
+              <span className="text-emerald-700 font-medium">Virtual · link sent on RSVP</span>
             </div>
-          ) : (
-            event.city && (
-              <div className="flex items-center gap-1.5">
-                <MapPin className="w-4 h-4 flex-shrink-0" />
-                <span>{event.city}{event.venue ? ` · ${event.venue}` : ''}</span>
-              </div>
-            )
-          )}
-
+          ) : event.city ? (
+            <div className="flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 flex-shrink-0 text-neutral-400" />
+              <span>{event.city}{event.venue ? ` · ${event.venue}` : ''}</span>
+            </div>
+          ) : null}
           <div className="flex items-center gap-1.5">
-            <Users className="w-4 h-4 flex-shrink-0" />
+            <Users className="w-3.5 h-3.5 flex-shrink-0 text-neutral-400" />
             <span>
-              {event.rsvpCount} going{event.maxAttendees ? ` of ${event.maxAttendees}` : ''}
+              {event.rsvpCount} going{event.maxAttendees ? ` · ${Math.max(0, event.maxAttendees - event.rsvpCount)} spots left` : ''}
             </span>
           </div>
         </div>
 
         {event.organizer.name && (
-          <p className="text-xs text-gray-500 mb-4">
-            Organized by <strong>{event.organizer.name}</strong>
+          <p className="text-xs text-neutral-500 mb-4 pt-3 border-t border-neutral-100">
+            Hosted by <span className="font-semibold text-neutral-700">{event.organizer.name}</span>
           </p>
         )}
 
         <button
           onClick={() => onRsvp(userRsvp === 'going' ? 'not_going' : 'going')}
-          disabled={rsvpLoading}
-          className={`w-full py-2 rounded-lg text-sm font-medium transition-colors ${
+          disabled={rsvpLoading || isPast || (!!goingCapped && userRsvp !== 'going')}
+          className={`w-full py-2.5 rounded-lg text-sm font-semibold transition disabled:opacity-50 flex items-center justify-center gap-2 ${
             userRsvp === 'going'
-              ? 'bg-green-100 hover:bg-green-200 text-green-700 border border-green-300'
-              : 'bg-blue-600 hover:bg-blue-700 text-white border border-blue-600'
-          } disabled:opacity-50 flex items-center justify-center gap-2`}
+              ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200'
+              : 'text-white border border-transparent hover:opacity-90'
+          }`}
+          style={userRsvp !== 'going' ? { backgroundColor: '#0A2A5E' } : undefined}
         >
-          {rsvpLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-          {userRsvp === 'going' ? 'Going' : 'RSVP Going'}
+          {rsvpLoading ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : userRsvp === 'going' ? (
+            <>✓ You're going</>
+          ) : isPast ? (
+            'Event ended'
+          ) : goingCapped ? (
+            'Sold out'
+          ) : (
+            'RSVP — count me in'
+          )}
         </button>
       </div>
     </div>
