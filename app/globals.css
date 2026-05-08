@@ -58,12 +58,12 @@ body {
 
 h1, h2, h3, h4, h5, h6 {
   @apply font-bold leading-tight;
-  color: #0A2A5E;
+  /* color is intentionally NOT set here — we use Tailwind text-* per element so
+     headings on dark backgrounds stay readable. */
 }
 
-p, li, span, a {
+p, li, a {
   @apply leading-relaxed;
-  color: #444444;
 }
 
 .animate-fade-in {

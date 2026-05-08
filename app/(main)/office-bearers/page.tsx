@@ -78,7 +78,7 @@ export default function OfficeBearersPage() {
               <Users className="w-3.5 h-3.5 text-amber-300" />
               The humans behind the network
             </div>
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-tight mb-4">
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-tight mb-4 text-white">
               Office bearers across cities.
             </h1>
             <p className="text-base sm:text-lg text-white/75 max-w-2xl leading-relaxed">

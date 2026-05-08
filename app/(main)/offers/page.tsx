@@ -152,8 +152,6 @@ export default function PerksPage() {
   const [selectedCategory, setSelectedCategory] = useState<(typeof CATEGORIES)[number]>('All');
   const filteredPerks = selectedCategory === 'All' ? PERKS : PERKS.filter((p) => p.category === selectedCategory);
 
-  const totalValue = '₹50,000+';
-
   return (
     <>
       <section
@@ -161,7 +159,6 @@ export default function PerksPage() {
         style={{ background: 'linear-gradient(135deg, #0A2A5E 0%, #082149 60%, #0A1A36 100%)' }}
       >
         <div className="absolute -top-32 -right-32 w-[500px] h-[500px] rounded-full bg-amber-400/10 blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-40 -left-32 w-[600px] h-[600px] rounded-full bg-blue-400/10 blur-3xl pointer-events-none" />
         <div
           className="absolute inset-0 opacity-[0.05] pointer-events-none"
           style={{
@@ -171,28 +168,14 @@ export default function PerksPage() {
           }}
         />
         <div className="container-custom relative z-10 py-16 sm:py-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
-            <div className="lg:col-span-8">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur border border-white/15 text-xs font-medium mb-4">
-                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                Hand-picked partner deals
-              </div>
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-tight mb-3">
-                Perks of being a VITian.
-              </h1>
-              <p className="text-base sm:text-lg text-white/75 max-w-2xl leading-relaxed">
-                Real deals from real founders — credits on Sarvam AI, free Wispr Flow Pro, big discounts on parent-care, and more on the way.
-              </p>
-            </div>
-            <div className="lg:col-span-4 flex lg:justify-end">
-              <div className="bg-white/10 backdrop-blur border border-white/15 rounded-2xl p-5 inline-flex items-center gap-4">
-                <div className="text-3xl">🎁</div>
-                <div>
-                  <p className="text-3xl font-bold text-amber-300 leading-none">{totalValue}</p>
-                  <p className="text-xs text-white/65 mt-1">in deals you can use today</p>
-                </div>
-              </div>
-            </div>
+          <div className="max-w-3xl">
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-tight mb-4 text-white">
+              Perks shared by VITians.
+            </h1>
+            <p className="text-base sm:text-lg text-white/80 leading-relaxed">
+              Discounts and credits shared by VITians who run companies — for fellow alumni to use.
+              No marketing, no fluff. If you build something useful, add it here too.
+            </p>
           </div>
         </div>
       </section>

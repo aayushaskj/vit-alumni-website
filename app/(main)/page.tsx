@@ -16,40 +16,25 @@ import {
   GraduationCap,
 } from 'lucide-react';
 
-interface FeedItem {
-  kind: 'alumni' | 'event' | 'job';
-  title: string;
-  subtitle: string;
-  badge: string;
-  badgeTone: 'green' | 'purple' | 'blue' | 'amber';
-  initials: string;
+interface HomeStats {
+  openToRefer: number;
+  openToMentor: number;
+  upcomingEvents: number;
 }
 
-// Hardcoded fallback used during SSR + when API returns nothing.
-const FALLBACK_FEED: FeedItem[] = [
-  { kind: 'alumni', title: 'Aditya Sharma', subtitle: "VIT Vellore '19 · Razorpay", badge: 'Open to refer', badgeTone: 'purple', initials: 'AS' },
-  { kind: 'alumni', title: 'Priya Venkatesh', subtitle: "VIT Chennai '17 · Stripe", badge: 'Open to mentor', badgeTone: 'green', initials: 'PV' },
-  { kind: 'alumni', title: 'Rohan Kumar', subtitle: "VIT AP '21 · Microsoft", badge: 'New job posted', badgeTone: 'blue', initials: 'RK' },
-];
+const FALLBACK_STATS: HomeStats = { openToRefer: 0, openToMentor: 0, upcomingEvents: 0 };
 
 const Home: React.FC = () => {
-  const [feed, setFeed] = useState<FeedItem[]>(FALLBACK_FEED);
+  const [stats, setStats] = useState<HomeStats>(FALLBACK_STATS);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch('/api/home/feed');
+        const res = await fetch('/api/home/stats');
         if (!res.ok) return;
         const data = await res.json();
-        if (!cancelled && Array.isArray(data.items) && data.items.length > 0) {
-          // Pad with fallback if API returned <3 items so card stays full
-          const merged = [...data.items];
-          for (let i = 0; merged.length < 3 && i < FALLBACK_FEED.length; i++) {
-            if (!merged.some((m) => m.title === FALLBACK_FEED[i].title)) merged.push(FALLBACK_FEED[i]);
-          }
-          setFeed(merged.slice(0, 3));
-        }
+        if (!cancelled) setStats(data);
       } catch {/* silent — fallback is fine */}
     })();
     return () => { cancelled = true; };
@@ -89,7 +74,7 @@ const Home: React.FC = () => {
                 <Sparkles className="w-3.5 h-3.5 text-amber-300" />
                 Built by VITians, for VITians
               </div>
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.05] mb-6">
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.05] mb-6 text-white">
                 The home for VITians who actually
                 <span className="block text-amber-300">help each other.</span>
               </h1>
@@ -122,60 +107,51 @@ const Home: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-300" />
-                  Verified VIT email
+                  Open to all VIT campuses
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-300" />
-                  All campuses
+                  All batches welcome
                 </div>
               </div>
             </motion.div>
 
-            {/* Floating preview card */}
+            {/* Stats panel — abstract, not personal */}
             <motion.div
               className="lg:col-span-5"
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, delay: 0.2 }}
             >
-              <div className="relative">
-                {/* main card */}
-                <div className="relative bg-white text-neutral-900 rounded-2xl shadow-2xl shadow-blue-900/40 p-5 sm:p-6 overflow-hidden">
-                  <div className="flex items-center justify-between mb-4">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-                      Today on the network
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> live
-                    </span>
-                  </div>
-
-                  {feed.map((item, i) => (
-                    <ActivityRow
-                      key={`${item.kind}-${item.title}`}
-                      avatarBg="#0A2A5E"
-                      initials={item.initials}
-                      title={item.title}
-                      sub={item.subtitle}
-                      badge={item.badge}
-                      badgeTone={item.badgeTone}
-                      last={i === feed.length - 1}
-                    />
-                  ))}
-
-                  <Link
-                    href="/network"
-                    className="mt-4 flex items-center justify-center gap-1 w-full py-2 rounded-lg text-sm font-semibold text-white hover:opacity-90"
-                    style={{ backgroundColor: '#0A2A5E' }}
-                  >
-                    Open the directory
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
+              <div className="bg-white rounded-2xl shadow-2xl shadow-blue-900/40 p-6 sm:p-7">
+                <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500 mb-5">
+                  What VITians are doing here
+                </p>
+                <div className="space-y-4">
+                  <StatRow
+                    icon={Briefcase}
+                    label="Alumni open to refer at top companies"
+                    value={stats.openToRefer}
+                  />
+                  <StatRow
+                    icon={Users}
+                    label="Senior alumni open to mentor"
+                    value={stats.openToMentor}
+                  />
+                  <StatRow
+                    icon={Calendar}
+                    label="Upcoming city meetups & webinars"
+                    value={stats.upcomingEvents}
+                  />
                 </div>
-                {/* decorative chip */}
-                <div className="absolute -top-3 -right-3 bg-amber-400 text-neutral-900 text-xs font-bold px-2.5 py-1 rounded-full rotate-3 shadow-lg">
-                  ₹50,000+ in perks
-                </div>
+                <Link
+                  href="/network"
+                  className="mt-6 flex items-center justify-center gap-1 w-full py-2.5 rounded-lg text-sm font-semibold text-white hover:opacity-90"
+                  style={{ backgroundColor: '#0A2A5E' }}
+                >
+                  Browse the network
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
               </div>
             </motion.div>
           </div>
@@ -336,7 +312,7 @@ const Home: React.FC = () => {
         <div className="absolute -top-20 left-1/2 -translate-x-1/2 w-[700px] h-[700px] rounded-full bg-amber-400/10 blur-3xl pointer-events-none" />
         <div className="container-custom py-20 sm:py-24 relative z-10">
           <div className="max-w-3xl mx-auto text-center">
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight mb-5 leading-tight">
+            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight mb-5 leading-tight text-white">
               Your next opportunity is probably a VITian away.
             </h2>
             <p className="text-base sm:text-lg lg:text-xl text-white/75 mb-9 leading-relaxed">
@@ -370,44 +346,28 @@ const Home: React.FC = () => {
 // Subcomponents
 // =====================================================================
 
-function ActivityRow({
-  avatarBg,
-  initials,
-  title,
-  sub,
-  badge,
-  badgeTone,
-  last,
+function StatRow({
+  icon: Icon,
+  label,
+  value,
 }: {
-  avatarBg: string;
-  initials: string;
-  title: string;
-  sub: string;
-  badge: string;
-  badgeTone: 'green' | 'purple' | 'blue' | 'amber';
-  last?: boolean;
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  value: number;
 }) {
-  const tones: Record<string, string> = {
-    green: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    purple: 'bg-purple-50 text-purple-700 border-purple-200',
-    blue: 'bg-blue-50 text-blue-700 border-blue-200',
-    amber: 'bg-amber-50 text-amber-800 border-amber-200',
-  };
   return (
-    <div className={`flex items-center gap-3 py-3 ${last ? '' : 'border-b border-neutral-100'}`}>
-      <div
-        className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-semibold flex-shrink-0"
-        style={{ backgroundColor: avatarBg }}
-      >
-        {initials}
+    <div className="flex items-center gap-3">
+      <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: '#EFF4FB' }}>
+        <Icon className="w-5 h-5 text-[#0A2A5E]" />
       </div>
       <div className="flex-1 min-w-0">
-        <div className="text-sm font-semibold text-neutral-900 truncate">{title}</div>
-        <div className="text-xs text-neutral-500 truncate">{sub}</div>
+        <div className="flex items-baseline gap-2">
+          <span className="text-2xl font-bold text-neutral-900 tabular-nums leading-none">
+            {value > 0 ? value.toLocaleString() : '—'}
+          </span>
+        </div>
+        <div className="text-xs text-neutral-600 leading-tight mt-0.5">{label}</div>
       </div>
-      <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full border whitespace-nowrap ${tones[badgeTone]}`}>
-        {badge}
-      </span>
     </div>
   );
 }

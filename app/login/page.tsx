@@ -49,12 +49,12 @@ function LoginPageInner() {
         </div>
 
         <div className="max-w-md">
-          <h2 className="text-3xl font-semibold leading-tight mb-3">
+          <h2 className="text-3xl font-semibold leading-tight mb-3 text-white">
             Reconnect with your alma mater.
           </h2>
           <p className="text-white/80 text-base leading-relaxed mb-10">
-            The home for VITians — find classmates, request referrals at top
-            companies, attend city meetups, mentor the next batch.
+            The home for VITians — find classmates, request referrals,
+            attend city meetups, and mentor the next batch.
           </p>
 
           <ul className="space-y-3 text-sm">
@@ -62,19 +62,19 @@ function LoginPageInner() {
               <span className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
                 <Users className="w-4 h-4" />
               </span>
-              Discover thousands of VIT alumni worldwide
+              Find batchmates and seniors in your city
             </li>
             <li className="flex items-center gap-3 text-white/90">
               <span className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
                 <Briefcase className="w-4 h-4" />
               </span>
-              Real openings + warm referrals from VITians
+              Warm referrals — VITian to VITian
             </li>
             <li className="flex items-center gap-3 text-white/90">
               <span className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
                 <Sparkles className="w-4 h-4" />
               </span>
-              Exclusive perks worth ₹50,000+ for VITians
+              Mentor juniors, or get matched with a senior
             </li>
           </ul>
         </div>
@@ -86,7 +86,7 @@ function LoginPageInner() {
 
       {/* Right: sign-in panel */}
       <div className="flex-1 flex flex-col items-center justify-center px-6 py-10 lg:py-12">
-        <div className="w-full max-w-sm">
+        <div className="w-full max-w-md">
           <div className="lg:hidden mb-8 text-center">
             <Link href="/" className="inline-flex items-center gap-2 text-neutral-700">
               <GraduationCap className="w-5 h-5 text-primary-700" />
