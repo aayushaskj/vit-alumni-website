@@ -97,7 +97,7 @@ function LoginPageInner() {
           <div className="mb-7 text-center lg:text-left">
             <h1 className="text-2xl font-semibold text-neutral-900 mb-1.5">Welcome</h1>
             <p className="text-sm text-neutral-600">
-              Sign in or create your account to continue.
+              Continue with the account you already use.
             </p>
           </div>
 
@@ -123,22 +123,19 @@ function LoginPageInner() {
                 header: 'hidden',
                 headerTitle: 'hidden',
                 headerSubtitle: 'hidden',
-                main: 'gap-4',
+                main: 'gap-3',
                 socialButtons: 'gap-2',
                 socialButtonsBlockButton:
-                  'border border-neutral-200 hover:bg-neutral-50 normal-case font-medium text-sm h-11 rounded-lg shadow-none',
+                  'border border-neutral-200 hover:bg-neutral-50 normal-case font-medium text-sm h-12 rounded-lg shadow-none w-full',
                 socialButtonsBlockButtonText: 'font-medium',
-                dividerRow: 'my-2',
-                dividerLine: 'bg-neutral-200',
-                dividerText: 'text-neutral-400 text-[11px] uppercase tracking-widest',
-                form: 'gap-3',
-                formFieldRow: 'gap-1.5',
-                formFieldLabel: 'text-sm font-medium text-neutral-700',
-                formFieldInput:
-                  'h-11 rounded-lg border border-neutral-300 focus:border-[#0A2A5E] focus:ring-1 focus:ring-[#0A2A5E] shadow-none',
-                formButtonPrimary:
-                  'h-11 rounded-lg font-semibold normal-case bg-[#0A2A5E] hover:bg-[#082149] text-white shadow-none w-full',
-                formButtonPrimaryArrow: 'hidden',
+                // Hide the email/password form entirely — social login only.
+                divider: 'hidden',
+                dividerRow: 'hidden',
+                form: 'hidden',
+                formFieldRow: 'hidden',
+                formFieldLabel: 'hidden',
+                formFieldInput: 'hidden',
+                formButtonPrimary: 'hidden',
                 footer: 'hidden',
                 footerAction: 'hidden',
                 identityPreviewEditButton: 'text-[#0A2A5E]',
