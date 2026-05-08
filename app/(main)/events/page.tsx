@@ -39,6 +39,13 @@ interface Event {
 
 const PAGE_SIZE = 12;
 
+
+function parseIntOrNull(v: string): number | null {
+  if (!v) return null;
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) ? n : null;
+}
+
 export default function EventsPage() {
   const { isLoaded, isSignedIn } = useUser();
   const { getToken } = useAuth();
@@ -136,10 +143,12 @@ export default function EventsPage() {
           city: createFormData.city.trim() || null,
           venue: createFormData.venue.trim() || null,
           isVirtual: createFormData.isVirtual,
-          meetingUrl: createFormData.meetingUrl.trim() || null,
+          meetingUrl: createFormData.isVirtual
+            ? createFormData.meetingUrl.trim() || null
+            : null,
           startsAt: new Date(createFormData.startsAt).toISOString(),
           endsAt: createFormData.endsAt ? new Date(createFormData.endsAt).toISOString() : null,
-          maxAttendees: createFormData.maxAttendees ? parseInt(createFormData.maxAttendees, 10) : null,
+          maxAttendees: parseIntOrNull(createFormData.maxAttendees),
         }),
       });
       if (!res.ok) {
@@ -170,6 +179,7 @@ export default function EventsPage() {
 
   const handleRsvp = async (eventId: string, status: string) => {
     setRsvpLoading(eventId);
+    const previousStatus = userRsvps[eventId];
     try {
       const token = await getToken();
       const res = await fetch(`/api/events/${eventId}/rsvp`, {
@@ -182,6 +192,19 @@ export default function EventsPage() {
       });
       if (!res.ok) throw new Error('RSVP failed');
       setUserRsvps((prev) => ({ ...prev, [eventId]: status }));
+
+      // Optimistically adjust the rsvpCount on the event card so user sees feedback.
+      // 'going' counts toward attendance; switching to/from it changes the count by ±1.
+      const wasGoing = previousStatus === 'going';
+      const nowGoing = status === 'going';
+      const delta = (nowGoing ? 1 : 0) - (wasGoing ? 1 : 0);
+      if (delta !== 0) {
+        setEvents((prev) =>
+          prev.map((e) =>
+            e.id === eventId ? { ...e, rsvpCount: Math.max(0, e.rsvpCount + delta) } : e
+          )
+        );
+      }
     } catch (e) {
       console.error(e);
     } finally {

@@ -144,9 +144,27 @@ export default function MentorshipPage() {
 
   const handleRequestSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!selectedMentor) return;
     setRequestSubmitting(true);
     setRequestError(null);
     try {
+      const token = await getToken();
+      const res = await fetch('/api/mentorships', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          mentorId: selectedMentor.id,
+          goals: requestGoals.trim(),
+          requestMessage: requestMessage.trim(),
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || `Request failed (${res.status})`);
+      }
       setRequestSuccess(true);
       setTimeout(() => {
         setShowRequestModal(false);

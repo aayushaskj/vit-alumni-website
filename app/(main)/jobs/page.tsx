@@ -42,6 +42,12 @@ interface Job {
 
 const PAGE_SIZE = 12;
 
+function parseIntOrNull(v: string): number | null {
+  if (!v) return null;
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) ? n : null;
+}
+
 export default function JobsPage() {
   const { isLoaded, isSignedIn } = useUser();
   const { getToken } = useAuth();
@@ -189,8 +195,8 @@ export default function JobsPage() {
           location: postFormData.location.trim() || null,
           isRemote: postFormData.isRemote,
           jobType: postFormData.jobType,
-          salaryMin: postFormData.salaryMin ? parseInt(postFormData.salaryMin, 10) : null,
-          salaryMax: postFormData.salaryMax ? parseInt(postFormData.salaryMax, 10) : null,
+          salaryMin: parseIntOrNull(postFormData.salaryMin),
+          salaryMax: parseIntOrNull(postFormData.salaryMax),
           salaryCurrency: postFormData.salaryCurrency || 'USD',
           description: postFormData.description.trim(),
           requiredSkills: postFormData.requiredSkills
