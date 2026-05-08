@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useAuth, useUser } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
 import {
@@ -575,9 +576,13 @@ function EventCard({
       </div>
 
       <div className="p-5">
-        <h3 className="text-lg font-semibold text-neutral-900 mb-1.5 leading-tight">{event.title}</h3>
+        <Link href={`/events/${event.id}`} className="block hover:opacity-80 transition-opacity">
+          <h3 className="text-lg font-semibold text-neutral-900 mb-1.5 leading-tight">{event.title}</h3>
+        </Link>
         {event.description && (
-          <p className="text-sm text-neutral-600 line-clamp-2 mb-4 leading-relaxed">{event.description}</p>
+          <p className="text-sm text-neutral-600 line-clamp-2 mb-4 leading-relaxed">
+            {event.description.replace(/\s*\[seed:[a-z0-9-]+\]\s*$/i, '').trim()}
+          </p>
         )}
 
         <div className="space-y-1.5 text-sm text-neutral-600 mb-4">

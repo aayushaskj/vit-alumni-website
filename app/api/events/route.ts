@@ -50,6 +50,7 @@ export async function GET(req: Request) {
     return NextResponse.json(
       rows.map((r) => ({
         ...r.event,
+        description: r.event.description?.replace(/\s*\[seed:[a-z0-9-]+\]\s*$/i, '').trim() || null,
         organizer: { name: r.organizerName, photo: r.organizerPhoto },
         rsvpCount: Number(r.rsvpCount) || 0,
       }))
