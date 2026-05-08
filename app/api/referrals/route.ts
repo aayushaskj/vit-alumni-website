@@ -4,6 +4,7 @@ import { and, eq, or, desc } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
 import { alumniProfiles, referralRequests, notifications } from '@/db/schema';
+import { referralRequestSentEmail, referralRequestReceivedEmail } from '@/lib/email';
 
 export const dynamic = 'force-dynamic';
 
@@ -63,7 +64,12 @@ export async function POST(req: Request) {
 
   try {
     const [me] = await db
-      .select({ id: alumniProfiles.id, name: alumniProfiles.fullName })
+      .select({
+        id: alumniProfiles.id,
+        name: alumniProfiles.fullName,
+        email: alumniProfiles.email,
+        batchYear: alumniProfiles.batchYear,
+      })
       .from(alumniProfiles)
       .where(eq(alumniProfiles.clerkUserId, userId))
       .limit(1);
@@ -91,6 +97,15 @@ export async function POST(req: Request) {
       );
     }
 
+    const [referrer] = await db
+      .select({ id: alumniProfiles.id, name: alumniProfiles.fullName, email: alumniProfiles.email })
+      .from(alumniProfiles)
+      .where(eq(alumniProfiles.id, parsed.data.referrerId))
+      .limit(1);
+    if (!referrer) {
+      return NextResponse.json({ error: 'Referrer not found' }, { status: 404 });
+    }
+
     const [request] = await db
       .insert(referralRequests)
       .values({
@@ -99,7 +114,7 @@ export async function POST(req: Request) {
       })
       .returning();
 
-    // Notify the referrer
+    // Notify the referrer in-app
     await db.insert(notifications).values({
       recipientId: parsed.data.referrerId,
       actorId: me.id,
@@ -107,6 +122,24 @@ export async function POST(req: Request) {
       title: `${me.name} requested a referral`,
       body: `For ${parsed.data.company}${parsed.data.positionTitle ? ` — ${parsed.data.positionTitle}` : ''}`,
       link: '/referrals',
+    });
+
+    // Transactional emails
+    void referralRequestSentEmail({
+      to: me.email,
+      requesterName: me.name,
+      referrerName: referrer.name,
+      company: parsed.data.company,
+      positionTitle: parsed.data.positionTitle,
+    });
+    void referralRequestReceivedEmail({
+      to: referrer.email,
+      referrerName: referrer.name,
+      requesterName: me.name,
+      requesterBatch: me.batchYear,
+      company: parsed.data.company,
+      positionTitle: parsed.data.positionTitle,
+      message: parsed.data.message,
     });
 
     return NextResponse.json(request, { status: 201 });

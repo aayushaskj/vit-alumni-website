@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
 import { alumniProfiles, events, eventRsvps } from '@/db/schema';
+import { eventRsvpEmail } from '@/lib/email';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,7 +31,11 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     }
 
     const [me] = await db
-      .select({ id: alumniProfiles.id })
+      .select({
+        id: alumniProfiles.id,
+        email: alumniProfiles.email,
+        fullName: alumniProfiles.fullName,
+      })
       .from(alumniProfiles)
       .where(eq(alumniProfiles.clerkUserId, userId))
       .limit(1);
@@ -44,6 +49,15 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
     const [event] = await db.select().from(events).where(eq(events.id, eventId)).limit(1);
     if (!event) return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+
+    // Was this a status change? Look up existing RSVP first so we only
+    // email when the user actually transitions (e.g. unset -> going).
+    const [prior] = await db
+      .select({ status: eventRsvps.status })
+      .from(eventRsvps)
+      .where(and(eq(eventRsvps.eventId, eventId), eq(eventRsvps.alumniId, me.id)))
+      .limit(1);
+    const isStatusChange = !prior || prior.status !== parsed.data.status;
 
     // Upsert RSVP
     const [rsvp] = await db
@@ -59,6 +73,22 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         set: { status: parsed.data.status, notes: parsed.data.notes },
       })
       .returning();
+
+    // Confirmation email — only on status change, fire-and-forget
+    if (isStatusChange) {
+      const venue = event.isVirtual
+        ? 'Online (link will be shared closer to the event)'
+        : [event.venue, event.city].filter(Boolean).join(', ') || null;
+      void eventRsvpEmail({
+        to: me.email,
+        attendeeName: me.fullName,
+        eventTitle: event.title,
+        eventStartsAt: event.startsAt,
+        eventLocation: venue,
+        eventId: event.id,
+        status: parsed.data.status,
+      });
+    }
 
     return NextResponse.json(rsvp);
   } catch (err) {

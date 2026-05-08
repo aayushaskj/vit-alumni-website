@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
 import { alumniProfiles } from '@/db/schema';
+import { welcomeEmail } from '@/lib/email';
 
 export const dynamic = 'force-dynamic';
 
@@ -93,6 +94,9 @@ export async function GET() {
         })
         .returning();
       profile = inserted[0];
+
+      // Fire-and-forget welcome email on first profile create
+      void welcomeEmail({ to: email, firstName: fullName });
     }
 
     // Fire-and-forget last_active_at update

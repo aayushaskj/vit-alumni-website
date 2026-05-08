@@ -9,6 +9,7 @@ import { eq, or, desc } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
 import { alumniProfiles, mentorships, notifications } from '@/db/schema';
+import { mentorshipRequestSentEmail, mentorshipRequestReceivedEmail } from '@/lib/email';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,7 +34,13 @@ export async function POST(req: Request) {
     }
 
     const [me] = await db
-      .select({ id: alumniProfiles.id, name: alumniProfiles.fullName })
+      .select({
+        id: alumniProfiles.id,
+        name: alumniProfiles.fullName,
+        email: alumniProfiles.email,
+        batchYear: alumniProfiles.batchYear,
+        currentCompany: alumniProfiles.currentCompany,
+      })
       .from(alumniProfiles)
       .where(eq(alumniProfiles.clerkUserId, userId))
       .limit(1);
@@ -51,6 +58,15 @@ export async function POST(req: Request) {
       );
     }
 
+    const [mentor] = await db
+      .select({ id: alumniProfiles.id, name: alumniProfiles.fullName, email: alumniProfiles.email })
+      .from(alumniProfiles)
+      .where(eq(alumniProfiles.id, parsed.data.mentorId))
+      .limit(1);
+    if (!mentor) {
+      return NextResponse.json({ error: 'Mentor not found' }, { status: 404 });
+    }
+
     const [request] = await db
       .insert(mentorships)
       .values({
@@ -61,7 +77,7 @@ export async function POST(req: Request) {
       })
       .returning();
 
-    // Notify mentor
+    // Notify mentor in-app
     await db.insert(notifications).values({
       recipientId: parsed.data.mentorId,
       actorId: me.id,
@@ -69,6 +85,21 @@ export async function POST(req: Request) {
       title: `${me.name} requested mentorship`,
       body: parsed.data.goals.slice(0, 140),
       link: '/mentorship',
+    });
+
+    // Transactional emails — fire-and-forget
+    void mentorshipRequestSentEmail({
+      to: me.email,
+      menteeName: me.name,
+      mentorName: mentor.name,
+    });
+    void mentorshipRequestReceivedEmail({
+      to: mentor.email,
+      mentorName: mentor.name,
+      menteeName: me.name,
+      menteeBatch: me.batchYear,
+      menteeCompany: me.currentCompany,
+      goals: parsed.data.goals,
     });
 
     return NextResponse.json(request, { status: 201 });
