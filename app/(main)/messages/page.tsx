@@ -319,7 +319,7 @@ function Thread({
     } catch {/* ignore */}
   }, [getToken, conversationId]);
 
-  // Initial load
+  // Initial load — render messages first, mark-read after (don't block on it).
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -335,7 +335,10 @@ function Thread({
         if (cancelled) return;
         setMessagesList(data);
         scrollToBottom();
-        markRead().then(onMessageSent);
+        // Fire mark-read in background. Pusher's 'inbox:read' will refresh
+        // the parent's conversation list automatically; no need to call
+        // onMessageSent here too.
+        void markRead();
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : 'Failed to load');
       } finally {
@@ -343,7 +346,7 @@ function Thread({
       }
     })();
     return () => { cancelled = true; };
-  }, [conversationId, getToken, scrollToBottom, markRead, onMessageSent]);
+  }, [conversationId, getToken, scrollToBottom, markRead]);
 
   // Live updates via Pusher
   useEffect(() => {

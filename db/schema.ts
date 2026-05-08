@@ -148,7 +148,11 @@ export const messages = pgTable('messages', {
   isRead: boolean('is_read').notNull().default(false),
   readAt: timestamp('read_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => ({
+  // Speeds up the thread fetch (asc by createdAt) and unread-count lookups.
+  byConversation: index('messages_conv_created_idx').on(t.conversationId, t.createdAt),
+  byConversationUnread: index('messages_conv_unread_idx').on(t.conversationId, t.isRead),
+}));
 
 // ---------------------------------------------------------------------
 // 6. JOBS & REFERRALS

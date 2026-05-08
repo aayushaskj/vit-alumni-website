@@ -1,4 +1,38 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg width="800" height="800" version="1.1" viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg">
- <path d="m400 50c-193.3 0-350 156.7-350 350s156.7 350 350 350 350-156.7 350-350-156.7-350-350-350zm0 50c165.7 0 300 134.3 300 300s-134.3 300-300 300-300-134.3-300-300 134.3-300 300-300zm-125 150v300h50v-125h150v125h50v-300h-50v125h-150v-125h-50z" fill="#1e3a8a"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" role="img" aria-label="VIT crest">
+  <defs>
+    <path id="topArc" d="M 80 400 A 320 320 0 0 1 720 400" fill="none" />
+  </defs>
+
+  <!-- outer ring -->
+  <circle cx="400" cy="400" r="380" fill="none" stroke="#0A2A5E" stroke-width="14"/>
+  <circle cx="400" cy="400" r="360" fill="none" stroke="#0A2A5E" stroke-width="3"/>
+  <!-- inner circle holding the wordmark -->
+  <circle cx="400" cy="400" r="240" fill="none" stroke="#0A2A5E" stroke-width="3"/>
+
+  <!-- "VELLORE INSTITUTE OF TECHNOLOGY" wrapped along the top arc -->
+  <text font-family="Georgia, 'Times New Roman', serif" font-weight="700"
+        font-size="46" letter-spacing="6" fill="#0A2A5E">
+    <textPath href="#topArc" startOffset="50%" text-anchor="middle">
+      VELLORE INSTITUTE OF TECHNOLOGY
+    </textPath>
+  </text>
+
+  <!-- decorative dots flanking the bottom -->
+  <circle cx="400" cy="730" r="6" fill="#0A2A5E"/>
+  <circle cx="370" cy="725" r="4" fill="#0A2A5E"/>
+  <circle cx="430" cy="725" r="4" fill="#0A2A5E"/>
+
+  <!-- VIT wordmark — large, central -->
+  <text x="400" y="430" text-anchor="middle"
+        font-family="Georgia, 'Times New Roman', serif" font-weight="800"
+        font-size="220" letter-spacing="-4" fill="#0A2A5E">VIT</text>
+
+  <!-- thin underline beneath VIT -->
+  <line x1="280" y1="475" x2="520" y2="475" stroke="#0A2A5E" stroke-width="3"/>
+
+  <!-- Sub-strip -->
+  <text x="400" y="535" text-anchor="middle"
+        font-family="Georgia, 'Times New Roman', serif" font-style="italic"
+        font-size="34" letter-spacing="2" fill="#0A2A5E">Alumni Network</text>
 </svg>
