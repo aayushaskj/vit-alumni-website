@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
@@ -8,7 +8,36 @@ import {
   GraduationCap, Building, Globe, Gift
 } from 'lucide-react';
 
+interface Stats {
+  total_alumni: string;
+  total_companies: string;
+  total_countries: string;
+  total_cities: string;
+  active_jobs: string;
+  upcoming_events: string;
+}
+
 const Home: React.FC = () => {
+  const [stats, setStats] = useState<Stats | null>(null);
+
+  useEffect(() => {
+    fetch('/api/stats')
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => setStats(d))
+      .catch(() => {});
+  }, []);
+
+  // Show real numbers when we have real data, friendly fallback when starting fresh.
+  const alumniCount = stats ? Number(stats.total_alumni) : 0;
+  const companiesCount = stats ? Number(stats.total_companies) : 0;
+  const countriesCount = stats ? Number(stats.total_countries) : 0;
+  const jobsCount = stats ? Number(stats.active_jobs) : 0;
+
+  // Format: show "+" suffix once we cross thresholds; otherwise show real count.
+  const fmtAlumni = alumniCount >= 100 ? `${Math.floor(alumniCount / 100) * 100}+` : String(alumniCount);
+  const fmtCompanies = companiesCount >= 50 ? `${Math.floor(companiesCount / 50) * 50}+` : String(companiesCount);
+  const fmtCountries = countriesCount >= 5 ? `${countriesCount}+` : String(countriesCount);
+
   return (
     <>
       {/* Hero Section */}
@@ -25,7 +54,7 @@ const Home: React.FC = () => {
                 VIT Alumni Network
               </h1>
               <p className="text-xl md:text-2xl mb-8 text-white font-medium">
-                Connecting over 100,000 VITians across the globe for networking, mentorship, and exclusive opportunities
+                The home for VIT alumni — connect with classmates, find jobs through real referrals, attend city meetups, and mentor the next batch.
               </p>
               <div className="flex flex-wrap gap-4">
                 <Link href="/login" className="btn text-white hover:bg-secondary-600" style={{ backgroundColor: '#F28C28' }}>
@@ -49,8 +78,8 @@ const Home: React.FC = () => {
                       <GraduationCap size={32} style={{ color: '#0A2A5E' }} />
                     </div>
                     <div>
-                      <h3 className="font-semibold" style={{ color: '#0A2A5E' }}>100,000+</h3>
-                      <p className="text-neutral-600 text-sm">Alumni Worldwide</p>
+                      <h3 className="font-semibold" style={{ color: '#0A2A5E' }}>{fmtAlumni}</h3>
+                      <p className="text-neutral-600 text-sm">Alumni on the platform</p>
                     </div>
                   </div>
                   <div className="flex items-center space-x-4 mb-4">
@@ -58,8 +87,8 @@ const Home: React.FC = () => {
                       <Building size={32} style={{ color: '#F28C28' }} />
                     </div>
                     <div>
-                      <h3 className="font-semibold" style={{ color: '#0A2A5E' }}>500+</h3>
-                      <p className="text-neutral-600 text-sm">Global Companies</p>
+                      <h3 className="font-semibold" style={{ color: '#0A2A5E' }}>{fmtCompanies}</h3>
+                      <p className="text-neutral-600 text-sm">Companies represented</p>
                     </div>
                   </div>
                   <div className="flex items-center space-x-4 mb-4">
@@ -67,7 +96,7 @@ const Home: React.FC = () => {
                       <Globe size={32} className="text-accent-600" />
                     </div>
                     <div>
-                      <h3 className="font-semibold" style={{ color: '#0A2A5E' }}>65+</h3>
+                      <h3 className="font-semibold" style={{ color: '#0A2A5E' }}>{fmtCountries}</h3>
                       <p className="text-neutral-600 text-sm">Countries</p>
                     </div>
                   </div>
@@ -76,8 +105,8 @@ const Home: React.FC = () => {
                       <Award size={32} style={{ color: '#0A2A5E' }} />
                     </div>
                     <div>
-                      <h3 className="font-semibold" style={{ color: '#0A2A5E' }}>40+</h3>
-                      <p className="text-neutral-600 text-sm">Years of Excellence</p>
+                      <h3 className="font-semibold" style={{ color: '#0A2A5E' }}>{jobsCount}</h3>
+                      <p className="text-neutral-600 text-sm">Active jobs with referrals</p>
                     </div>
                   </div>
                 </div>

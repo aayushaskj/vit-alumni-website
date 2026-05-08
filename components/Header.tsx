@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useUser, SignOutButton } from '@clerk/nextjs';
 import Logo from './Logo';
 import { useAuthContext } from './AuthContext';
+import NotificationsBell from './NotificationsBell';
 
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -22,7 +23,6 @@ const Header = () => {
     { name: 'Jobs & Internships', href: '/jobs' },
     { name: 'Events', href: '/events' },
     { name: 'Mentorship', href: '/mentorship' },
-    { name: 'Exclusive Offers', href: '/offers' },
   ];
 
   if (!isLoaded) {
@@ -52,7 +52,8 @@ const Header = () => {
             ))}
           </nav>
 
-          <div className="flex items-center space-x-4">
+          <div className="flex items-center space-x-2">
+            {clerkUser && <NotificationsBell />}
             {clerkUser ? (
               <div className="relative">
                 <button
