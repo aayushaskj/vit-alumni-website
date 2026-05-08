@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useUser, useAuth } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
 import { Loader2, Save, Mail, Phone, Building2, MapPin, GraduationCap, Linkedin, CheckCircle2 } from 'lucide-react';
+import AvatarUploader from '@/components/AvatarUploader';
 
 interface AlumniProfile {
   id: string;
@@ -167,18 +168,16 @@ export default function ProfilePage() {
         <div className="h-24 sm:h-32" style={{ background: 'linear-gradient(135deg, #0A2A5E 0%, #082149 100%)' }}></div>
         <div className="px-4 sm:px-6 pb-6">
           <div className="flex flex-col sm:flex-row sm:items-end gap-3 sm:gap-4 -mt-10 sm:-mt-12">
-            {profile.profileImageUrl || clerkUser?.imageUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={profile.profileImageUrl || clerkUser?.imageUrl}
-                alt={profile.fullName}
-                className="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-4 border-white shadow-md object-cover bg-white"
+            <div className="rounded-full border-4 border-white shadow-md bg-white">
+              <AvatarUploader
+                initialUrl={profile.profileImageUrl || clerkUser?.imageUrl || null}
+                fallbackInitials={initials}
+                size={88}
+                onChange={(newUrl) =>
+                  setProfile((p) => (p ? { ...p, profileImageUrl: newUrl } : p))
+                }
               />
-            ) : (
-              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-4 border-white shadow-md bg-blue-100 text-blue-700 flex items-center justify-center text-2xl font-bold">
-                {initials}
-              </div>
-            )}
+            </div>
             <div className="sm:pb-2 min-w-0 flex-1">
               <h1 className="text-xl sm:text-2xl font-bold text-gray-900 flex items-center gap-2 break-words">
                 {profile.fullName}
