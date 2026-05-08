@@ -560,14 +560,13 @@ function AlumniCard({ a, signedIn }: { a: Alumni; signedIn: boolean }) {
           </a>
         )}
         {signedIn ? (
-          <button
-            className="ml-auto inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md text-white disabled:opacity-50"
-            title="Messaging coming soon"
-            disabled
+          <Link
+            href={`/messages?to=${a.id}`}
+            className="ml-auto inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md text-white hover:opacity-90"
             style={{ backgroundColor: '#0A2A5E' }}
           >
             <MessageSquare className="w-3.5 h-3.5" /> Message
-          </button>
+          </Link>
         ) : (
           <Link
             href="/login?redirect_url=/network"

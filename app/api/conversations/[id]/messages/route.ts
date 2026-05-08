@@ -1,0 +1,163 @@
+// =====================================================================
+// GET  /api/conversations/[id]/messages — full thread (asc)
+// POST /api/conversations/[id]/messages — send a message in this thread
+// PATCH /api/conversations/[id]/messages — mark all as read
+// =====================================================================
+
+import { NextResponse } from 'next/server';
+import { auth } from '@clerk/nextjs/server';
+import { and, eq, or, asc, ne } from 'drizzle-orm';
+import { z } from 'zod';
+import { db } from '@/db';
+import { alumniProfiles, conversations, messages, notifications } from '@/db/schema';
+import { conversationChannel, triggerEvent, userChannel } from '@/lib/pusher-server';
+
+export const dynamic = 'force-dynamic';
+
+const SendSchema = z.object({
+  content: z.string().min(1).max(5000),
+});
+
+async function loadConversationFor(meId: string, convId: string) {
+  const [conv] = await db
+    .select()
+    .from(conversations)
+    .where(
+      and(
+        eq(conversations.id, convId),
+        or(eq(conversations.participant1Id, meId), eq(conversations.participant2Id, meId))
+      )
+    )
+    .limit(1);
+  return conv || null;
+}
+
+async function getMe(userId: string) {
+  const [me] = await db
+    .select({
+      id: alumniProfiles.id,
+      fullName: alumniProfiles.fullName,
+      profileImageUrl: alumniProfiles.profileImageUrl,
+    })
+    .from(alumniProfiles)
+    .where(eq(alumniProfiles.clerkUserId, userId))
+    .limit(1);
+  return me || null;
+}
+
+export async function GET(_req: Request, { params }: { params: { id: string } }) {
+  const { userId } = await auth();
+  if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  const me = await getMe(userId);
+  if (!me) return NextResponse.json({ error: 'Profile not found' }, { status: 400 });
+
+  const conv = await loadConversationFor(me.id, params.id);
+  if (!conv) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
+  const rows = await db
+    .select()
+    .from(messages)
+    .where(eq(messages.conversationId, conv.id))
+    .orderBy(asc(messages.createdAt))
+    .limit(500);
+
+  return NextResponse.json(rows);
+}
+
+export async function POST(req: Request, { params }: { params: { id: string } }) {
+  const { userId } = await auth();
+  if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  try {
+    const body = await req.json().catch(() => null);
+    const parsed = SendSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid input', details: parsed.error.flatten() }, { status: 400 });
+    }
+
+    const me = await getMe(userId);
+    if (!me) return NextResponse.json({ error: 'Profile not found' }, { status: 400 });
+
+    const conv = await loadConversationFor(me.id, params.id);
+    if (!conv) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
+    const otherId = conv.participant1Id === me.id ? conv.participant2Id : conv.participant1Id;
+
+    const [msg] = await db
+      .insert(messages)
+      .values({
+        conversationId: conv.id,
+        senderId: me.id,
+        content: parsed.data.content,
+      })
+      .returning();
+
+    await db
+      .update(conversations)
+      .set({ lastMessageAt: new Date() })
+      .where(eq(conversations.id, conv.id));
+
+    // Notify recipient in-app (notification bell)
+    void db.insert(notifications).values({
+      recipientId: otherId,
+      actorId: me.id,
+      type: 'message',
+      title: `New message from ${me.fullName}`,
+      body: parsed.data.content.slice(0, 140),
+      link: `/messages?c=${conv.id}`,
+    }).catch(() => {});
+
+    // Pusher: live push to the conversation channel + recipient's user channel
+    void triggerEvent(conversationChannel(conv.id), 'message:new', {
+      id: msg.id,
+      conversationId: conv.id,
+      senderId: me.id,
+      senderName: me.fullName,
+      senderImage: me.profileImageUrl,
+      content: msg.content,
+      createdAt: msg.createdAt,
+    });
+    void triggerEvent(userChannel(otherId), 'inbox:new', {
+      conversationId: conv.id,
+      preview: parsed.data.content.slice(0, 140),
+      from: { id: me.id, name: me.fullName, image: me.profileImageUrl },
+      at: msg.createdAt,
+    });
+
+    return NextResponse.json(msg, { status: 201 });
+  } catch (err) {
+    console.error('POST /api/conversations/[id]/messages error:', err);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  }
+}
+
+// Mark all messages from the OTHER participant as read.
+export async function PATCH(_req: Request, { params }: { params: { id: string } }) {
+  const { userId } = await auth();
+  if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  const me = await getMe(userId);
+  if (!me) return NextResponse.json({ error: 'Profile not found' }, { status: 400 });
+
+  const conv = await loadConversationFor(me.id, params.id);
+  if (!conv) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
+  await db
+    .update(messages)
+    .set({ isRead: true, readAt: new Date() })
+    .where(
+      and(
+        eq(messages.conversationId, conv.id),
+        ne(messages.senderId, me.id),
+        eq(messages.isRead, false)
+      )
+    );
+
+  // Tell the sender we read it (delivery indicator)
+  const otherId = conv.participant1Id === me.id ? conv.participant2Id : conv.participant1Id;
+  void triggerEvent(conversationChannel(conv.id), 'message:read', { byUserId: me.id });
+  void triggerEvent(userChannel(otherId), 'inbox:read', { conversationId: conv.id });
+
+  return NextResponse.json({ ok: true });
+}

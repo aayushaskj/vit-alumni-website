@@ -9,6 +9,7 @@ import { useUser, SignOutButton } from '@clerk/nextjs';
 import Logo from './Logo';
 import { useAuthContext } from './AuthContext';
 import NotificationsBell from './NotificationsBell';
+import MessagesIcon from './MessagesIcon';
 
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -53,6 +54,7 @@ const Header = () => {
           </nav>
 
           <div className="flex items-center space-x-2">
+            {clerkUser && <MessagesIcon />}
             {clerkUser && <NotificationsBell />}
             {clerkUser ? (
               <div className="relative">
