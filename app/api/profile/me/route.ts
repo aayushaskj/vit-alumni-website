@@ -37,6 +37,11 @@ const UpdateSchema = z.object({
   isSeekingMentor: z.boolean().optional(),
   isSeekingJobs: z.boolean().optional(),
   isProfilePublic: z.boolean().optional(),
+  emailOnMessage: z.boolean().optional(),
+  emailOnRsvp: z.boolean().optional(),
+  emailOnMentorship: z.boolean().optional(),
+  emailOnReferral: z.boolean().optional(),
+  emailDigest: z.boolean().optional(),
 });
 
 function calcCompletion(p: Record<string, unknown>): number {

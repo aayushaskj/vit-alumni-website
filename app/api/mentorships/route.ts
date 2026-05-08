@@ -40,6 +40,7 @@ export async function POST(req: Request) {
         email: alumniProfiles.email,
         batchYear: alumniProfiles.batchYear,
         currentCompany: alumniProfiles.currentCompany,
+        emailOnMentorship: alumniProfiles.emailOnMentorship,
       })
       .from(alumniProfiles)
       .where(eq(alumniProfiles.clerkUserId, userId))
@@ -59,7 +60,12 @@ export async function POST(req: Request) {
     }
 
     const [mentor] = await db
-      .select({ id: alumniProfiles.id, name: alumniProfiles.fullName, email: alumniProfiles.email })
+      .select({
+        id: alumniProfiles.id,
+        name: alumniProfiles.fullName,
+        email: alumniProfiles.email,
+        emailOnMentorship: alumniProfiles.emailOnMentorship,
+      })
       .from(alumniProfiles)
       .where(eq(alumniProfiles.id, parsed.data.mentorId))
       .limit(1);
@@ -87,20 +93,24 @@ export async function POST(req: Request) {
       link: '/mentorship',
     });
 
-    // Transactional emails — fire-and-forget
-    void mentorshipRequestSentEmail({
-      to: me.email,
-      menteeName: me.name,
-      mentorName: mentor.name,
-    });
-    void mentorshipRequestReceivedEmail({
-      to: mentor.email,
-      mentorName: mentor.name,
-      menteeName: me.name,
-      menteeBatch: me.batchYear,
-      menteeCompany: me.currentCompany,
-      goals: parsed.data.goals,
-    });
+    // Transactional emails — fire-and-forget, gated by recipient prefs
+    if (me.emailOnMentorship) {
+      void mentorshipRequestSentEmail({
+        to: me.email,
+        menteeName: me.name,
+        mentorName: mentor.name,
+      });
+    }
+    if (mentor.emailOnMentorship) {
+      void mentorshipRequestReceivedEmail({
+        to: mentor.email,
+        mentorName: mentor.name,
+        menteeName: me.name,
+        menteeBatch: me.batchYear,
+        menteeCompany: me.currentCompany,
+        goals: parsed.data.goals,
+      });
+    }
 
     return NextResponse.json(request, { status: 201 });
   } catch (err) {

@@ -54,6 +54,14 @@ export const alumniProfiles = pgTable('alumni_profiles', {
   isProfilePublic: boolean('is_profile_public').notNull().default(true),
   profileCompletionPct: integer('profile_completion_pct').notNull().default(0),
 
+  // Notification preferences — default everything ON so existing users don't
+  // suddenly stop getting expected emails. Users opt-out via /settings.
+  emailOnMessage: boolean('email_on_message').notNull().default(true),
+  emailOnRsvp: boolean('email_on_rsvp').notNull().default(true),
+  emailOnMentorship: boolean('email_on_mentorship').notNull().default(true),
+  emailOnReferral: boolean('email_on_referral').notNull().default(true),
+  emailDigest: boolean('email_digest').notNull().default(true),
+
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   lastActiveAt: timestamp('last_active_at', { withTimezone: true }),

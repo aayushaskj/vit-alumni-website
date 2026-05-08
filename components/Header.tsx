@@ -86,6 +86,14 @@ const Header = () => {
                       >
                         My Profile
                       </Link>
+                      <Link
+                        href="/settings"
+                        className="block px-4 py-2 hover:bg-neutral-100 transition-colors duration-200"
+                        style={{ color: '#0A2A5E' }}
+                        onClick={() => setIsProfileMenuOpen(false)}
+                      >
+                        Settings
+                      </Link>
                       <SignOutButton redirectUrl="/">
                         <button
                           className="w-full text-left px-4 py-2 hover:bg-neutral-100 transition-colors duration-200 flex items-center"

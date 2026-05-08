@@ -69,6 +69,7 @@ export async function POST(req: Request) {
         name: alumniProfiles.fullName,
         email: alumniProfiles.email,
         batchYear: alumniProfiles.batchYear,
+        emailOnReferral: alumniProfiles.emailOnReferral,
       })
       .from(alumniProfiles)
       .where(eq(alumniProfiles.clerkUserId, userId))
@@ -98,7 +99,12 @@ export async function POST(req: Request) {
     }
 
     const [referrer] = await db
-      .select({ id: alumniProfiles.id, name: alumniProfiles.fullName, email: alumniProfiles.email })
+      .select({
+        id: alumniProfiles.id,
+        name: alumniProfiles.fullName,
+        email: alumniProfiles.email,
+        emailOnReferral: alumniProfiles.emailOnReferral,
+      })
       .from(alumniProfiles)
       .where(eq(alumniProfiles.id, parsed.data.referrerId))
       .limit(1);
@@ -124,23 +130,27 @@ export async function POST(req: Request) {
       link: '/referrals',
     });
 
-    // Transactional emails
-    void referralRequestSentEmail({
-      to: me.email,
-      requesterName: me.name,
-      referrerName: referrer.name,
-      company: parsed.data.company,
-      positionTitle: parsed.data.positionTitle,
-    });
-    void referralRequestReceivedEmail({
-      to: referrer.email,
-      referrerName: referrer.name,
-      requesterName: me.name,
-      requesterBatch: me.batchYear,
-      company: parsed.data.company,
-      positionTitle: parsed.data.positionTitle,
-      message: parsed.data.message,
-    });
+    // Transactional emails — gated by recipient prefs
+    if (me.emailOnReferral) {
+      void referralRequestSentEmail({
+        to: me.email,
+        requesterName: me.name,
+        referrerName: referrer.name,
+        company: parsed.data.company,
+        positionTitle: parsed.data.positionTitle,
+      });
+    }
+    if (referrer.emailOnReferral) {
+      void referralRequestReceivedEmail({
+        to: referrer.email,
+        referrerName: referrer.name,
+        requesterName: me.name,
+        requesterBatch: me.batchYear,
+        company: parsed.data.company,
+        positionTitle: parsed.data.positionTitle,
+        message: parsed.data.message,
+      });
+    }
 
     return NextResponse.json(request, { status: 201 });
   } catch (err) {

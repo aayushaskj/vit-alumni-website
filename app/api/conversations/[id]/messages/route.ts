@@ -153,11 +153,12 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           .select({
             email: alumniProfiles.email,
             fullName: alumniProfiles.fullName,
+            emailOnMessage: alumniProfiles.emailOnMessage,
           })
           .from(alumniProfiles)
           .where(eq(alumniProfiles.id, otherId))
           .limit(1);
-        if (!recipient) return;
+        if (!recipient || !recipient.emailOnMessage) return;
 
         await newMessageEmail({
           to: recipient.email,

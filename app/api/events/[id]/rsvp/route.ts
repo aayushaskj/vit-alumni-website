@@ -35,6 +35,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         id: alumniProfiles.id,
         email: alumniProfiles.email,
         fullName: alumniProfiles.fullName,
+        emailOnRsvp: alumniProfiles.emailOnRsvp,
       })
       .from(alumniProfiles)
       .where(eq(alumniProfiles.clerkUserId, userId))
@@ -74,8 +75,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       })
       .returning();
 
-    // Confirmation email — only on status change, fire-and-forget
-    if (isStatusChange) {
+    // Confirmation email — only on status change AND if user opted in
+    if (isStatusChange && me.emailOnRsvp) {
       const venue = event.isVirtual
         ? 'Online (link will be shared closer to the event)'
         : [event.venue, event.city].filter(Boolean).join(', ') || null;
