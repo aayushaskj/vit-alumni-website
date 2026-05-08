@@ -305,6 +305,43 @@ export function referralRequestReceivedEmail(p: {
   });
 }
 
+export function newMessageEmail(p: {
+  to: string;
+  recipientName: string;
+  senderName: string;
+  senderBatch?: number | null;
+  senderCompany?: string | null;
+  preview: string;
+  conversationId: string;
+}) {
+  const credentials = [
+    p.senderBatch ? `Class of ${p.senderBatch}` : null,
+    p.senderCompany ? `now at ${p.senderCompany}` : null,
+  ].filter(Boolean).join(' · ');
+
+  return sendEmail({
+    tag: 'message_new',
+    to: p.to,
+    subject: `${p.senderName} sent you a message`,
+    html: layout({
+      title: `${escape(p.senderName)} sent you a message`,
+      preheader: p.preview.slice(0, 120),
+      body: `
+        <p style="margin:0 0 12px;">Hey ${escape(p.recipientName.split(' ')[0])},</p>
+        <p style="margin:0 0 12px;"><strong>${escape(p.senderName)}</strong>${credentials ? ` (${escape(credentials)})` : ''} reached out on the alumni network.</p>
+        <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;background:#f7f8fb;border-radius:10px;border:1px solid #eef0f4;margin:0 0 16px;">
+          <tr><td style="padding:14px 16px;font-size:14px;color:#334155;line-height:1.6;font-style:italic;">
+            ${escape(p.preview).replace(/\n/g, '<br/>')}
+          </td></tr>
+        </table>
+        <p style="margin:0;color:#64748b;font-size:13px;">Reply on the platform — your conversation history is saved there.</p>
+      `,
+      cta: { label: 'Open conversation', url: `${APP_URL}/messages?c=${p.conversationId}` },
+      footerNote: `Want fewer of these emails? Update your notification preferences in your profile.`,
+    }),
+  });
+}
+
 // ---------------------------------------------------------------------
 // helpers
 // ---------------------------------------------------------------------

@@ -6,11 +6,12 @@
 
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
-import { and, eq, or, asc, ne } from 'drizzle-orm';
+import { and, eq, or, asc, desc, ne, gt } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
 import { alumniProfiles, conversations, messages, notifications } from '@/db/schema';
 import { conversationChannel, triggerEvent, userChannel } from '@/lib/pusher-server';
+import { newMessageEmail } from '@/lib/email';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,6 +39,8 @@ async function getMe(userId: string) {
       id: alumniProfiles.id,
       fullName: alumniProfiles.fullName,
       profileImageUrl: alumniProfiles.profileImageUrl,
+      batchYear: alumniProfiles.batchYear,
+      currentCompany: alumniProfiles.currentCompany,
     })
     .from(alumniProfiles)
     .where(eq(alumniProfiles.clerkUserId, userId))
@@ -124,6 +127,51 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       from: { id: me.id, name: me.fullName, image: me.profileImageUrl },
       at: msg.createdAt,
     });
+
+    // Email: send only if recipient has no UNREAD messages from me in the last
+    // 15 minutes. This prevents reply storms from emailing 10x but still
+    // surfaces a fresh ping after silence.
+    void (async () => {
+      try {
+        const fifteenMinAgo = new Date(Date.now() - 15 * 60 * 1000);
+        const [recent] = await db
+          .select({ id: messages.id })
+          .from(messages)
+          .where(
+            and(
+              eq(messages.conversationId, conv.id),
+              eq(messages.senderId, me.id),
+              eq(messages.isRead, false),
+              gt(messages.createdAt, fifteenMinAgo),
+              ne(messages.id, msg.id)
+            )
+          )
+          .limit(1);
+        if (recent) return; // already pinged recently — skip
+
+        const [recipient] = await db
+          .select({
+            email: alumniProfiles.email,
+            fullName: alumniProfiles.fullName,
+          })
+          .from(alumniProfiles)
+          .where(eq(alumniProfiles.id, otherId))
+          .limit(1);
+        if (!recipient) return;
+
+        await newMessageEmail({
+          to: recipient.email,
+          recipientName: recipient.fullName,
+          senderName: me.fullName,
+          senderBatch: me.batchYear,
+          senderCompany: me.currentCompany,
+          preview: parsed.data.content.slice(0, 280),
+          conversationId: conv.id,
+        });
+      } catch (err) {
+        console.error('[messages] email send failed:', err);
+      }
+    })();
 
     return NextResponse.json(msg, { status: 201 });
   } catch (err) {
