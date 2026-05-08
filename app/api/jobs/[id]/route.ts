@@ -7,8 +7,7 @@ import { alumniProfiles, jobs } from '@/db/schema';
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request, { params }: { params: { id: string } }) {
-  const { userId } = await auth();
-  if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  // Public GET — no auth required for browsing
 
   const id = params.id;
   if (!id) return NextResponse.json({ error: 'Not found' }, { status: 404 });

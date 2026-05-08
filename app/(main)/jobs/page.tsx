@@ -86,20 +86,16 @@ export default function JobsPage() {
   const [postSubmitting, setPostSubmitting] = useState(false);
   const [postError, setPostError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (isLoaded && !isSignedIn) {
-      router.replace('/login');
-    }
-  }, [isLoaded, isSignedIn, router]);
+  // Removed forced redirect — now browsable when logged out
 
   useEffect(() => {
-    if (!isLoaded || !isSignedIn) return;
+    if (!isLoaded) return;
     let cancelled = false;
     (async () => {
       setLoading(true);
       setError(null);
       try {
-        const token = await getToken();
+        const token = isSignedIn ? await getToken() : null;
         const res = await fetch('/api/jobs', {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
@@ -133,6 +129,10 @@ export default function JobsPage() {
   const pageItems = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const handleReferralOpen = (job: Job) => {
+    if (!isSignedIn) {
+      router.push(`/login?redirect_url=${encodeURIComponent(window.location.pathname)}`);
+      return;
+    }
     setSelectedJob(job);
     setReferralMessage('');
     setReferralResumeUrl('');
@@ -243,10 +243,6 @@ export default function JobsPage() {
     );
   }
 
-  if (!isSignedIn) {
-    return null;
-  }
-
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
       <div className="flex items-center justify-between mb-6">
@@ -257,7 +253,13 @@ export default function JobsPage() {
           </p>
         </div>
         <button
-          onClick={() => setShowPostModal(true)}
+          onClick={() => {
+            if (!isSignedIn) {
+              router.push(`/login?redirect_url=${encodeURIComponent(window.location.pathname)}`);
+            } else {
+              setShowPostModal(true);
+            }
+          }}
           className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-lg text-sm font-medium"
         >
           <Plus className="w-4 h-4" />
@@ -322,7 +324,13 @@ export default function JobsPage() {
               : 'Try a different search or filter.'}
           </p>
           <button
-            onClick={() => setShowPostModal(true)}
+            onClick={() => {
+              if (!isSignedIn) {
+                router.push(`/login?redirect_url=${encodeURIComponent(window.location.pathname)}`);
+              } else {
+                setShowPostModal(true);
+              }
+            }}
             className="inline-block bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg text-sm font-medium"
           >
             Post a job

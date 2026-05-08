@@ -26,8 +26,7 @@ const PostJobSchema = z.object({
 });
 
 export async function GET(req: Request) {
-  const { userId } = await auth();
-  if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  // Public GET — no auth required for browsing
 
   try {
     const { searchParams } = new URL(req.url);

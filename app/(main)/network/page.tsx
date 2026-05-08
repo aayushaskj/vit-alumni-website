@@ -104,7 +104,7 @@ export default function NetworkPage() {
     );
   }
 
-  if (!isSignedIn) {
+  if (!isSignedIn && alumni.length === 0) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-16 text-center">
         <Users className="w-12 h-12 text-blue-600 mx-auto mb-4" />

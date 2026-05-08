@@ -77,20 +77,16 @@ export default function EventsPage() {
   const [rsvpLoading, setRsvpLoading] = useState<string | null>(null);
   const [userRsvps, setUserRsvps] = useState<Record<string, string>>({});
 
-  useEffect(() => {
-    if (isLoaded && !isSignedIn) {
-      router.replace('/login');
-    }
-  }, [isLoaded, isSignedIn, router]);
+  // Removed forced redirect — now browsable when logged out
 
   useEffect(() => {
-    if (!isLoaded || !isSignedIn) return;
+    if (!isLoaded) return;
     let cancelled = false;
     (async () => {
       setLoading(true);
       setError(null);
       try {
-        const token = await getToken();
+        const token = isSignedIn ? await getToken() : null;
         const res = await fetch('/api/events', {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
@@ -178,6 +174,10 @@ export default function EventsPage() {
   };
 
   const handleRsvp = async (eventId: string, status: string) => {
+    if (!isSignedIn) {
+      router.push(`/login?redirect_url=${encodeURIComponent(window.location.pathname)}`);
+      return;
+    }
     setRsvpLoading(eventId);
     const previousStatus = userRsvps[eventId];
     try {
@@ -220,10 +220,6 @@ export default function EventsPage() {
     );
   }
 
-  if (!isSignedIn) {
-    return null;
-  }
-
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
       <div className="flex items-center justify-between mb-6">
@@ -236,7 +232,13 @@ export default function EventsPage() {
           </p>
         </div>
         <button
-          onClick={() => setShowCreateModal(true)}
+          onClick={() => {
+            if (!isSignedIn) {
+              router.push(`/login?redirect_url=${encodeURIComponent(window.location.pathname)}`);
+            } else {
+              setShowCreateModal(true);
+            }
+          }}
           className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-lg text-sm font-medium"
         >
           <Plus className="w-4 h-4" />
@@ -284,7 +286,13 @@ export default function EventsPage() {
               : 'Try a different search or filter.'}
           </p>
           <button
-            onClick={() => setShowCreateModal(true)}
+            onClick={() => {
+              if (!isSignedIn) {
+                router.push(`/login?redirect_url=${encodeURIComponent(window.location.pathname)}`);
+              } else {
+                setShowCreateModal(true);
+              }
+            }}
             className="inline-block bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg text-sm font-medium"
           >
             Create event

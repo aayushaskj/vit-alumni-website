@@ -15,21 +15,18 @@ const CreatePostSchema = z.object({
 });
 
 export async function GET(req: Request) {
-  const { userId } = await auth();
-  if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  // Public GET — no auth required for browsing; isLikedByMe is conditional
+  const { userId } = await auth().catch(() => ({ userId: null }));
 
   try {
-    const [me] = await db
-      .select({ id: alumniProfiles.id })
-      .from(alumniProfiles)
-      .where(eq(alumniProfiles.clerkUserId, userId))
-      .limit(1);
-
-    if (!me) {
-      return NextResponse.json(
-        { error: 'Profile not found — complete signup first' },
-        { status: 400 }
-      );
+    let me: { id: string } | null = null;
+    if (userId) {
+      const result = await db
+        .select({ id: alumniProfiles.id })
+        .from(alumniProfiles)
+        .where(eq(alumniProfiles.clerkUserId, userId))
+        .limit(1);
+      me = result[0] || null;
     }
 
     const { searchParams } = new URL(req.url);
@@ -43,7 +40,9 @@ export async function GET(req: Request) {
         authorPhoto: alumniProfiles.profileImageUrl,
         authorCompany: alumniProfiles.currentCompany,
         authorPosition: alumniProfiles.currentPosition,
-        isLikedByMe: sql<boolean>`EXISTS (SELECT 1 FROM ${postLikes} WHERE ${postLikes.postId} = ${posts.id} AND ${postLikes.alumniId} = ${me.id})`,
+        isLikedByMe: me
+          ? sql<boolean>`EXISTS (SELECT 1 FROM ${postLikes} WHERE ${postLikes.postId} = ${posts.id} AND ${postLikes.alumniId} = ${me.id})`
+          : sql<boolean>`false`,
       })
       .from(posts)
       .leftJoin(alumniProfiles, eq(posts.authorId, alumniProfiles.id))

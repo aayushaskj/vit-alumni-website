@@ -63,11 +63,7 @@ export default function MentorshipPage() {
   const [toggleMentorLoading, setToggleMentorLoading] = useState(false);
   const [toggleMentorError, setToggleMentorError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (isLoaded && !isSignedIn) {
-      router.replace('/login');
-    }
-  }, [isLoaded, isSignedIn, router]);
+  // Removed forced redirect — now browsable when logged out
 
   useEffect(() => {
     if (!isLoaded || !isSignedIn) return;
@@ -134,6 +130,10 @@ export default function MentorshipPage() {
   const pageItems = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const handleRequestOpen = (mentor: Alumni) => {
+    if (!isSignedIn) {
+      router.push(`/login?redirect_url=${encodeURIComponent(window.location.pathname)}`);
+      return;
+    }
     setSelectedMentor(mentor);
     setRequestGoals('');
     setRequestMessage('');
@@ -210,11 +210,21 @@ export default function MentorshipPage() {
     );
   }
 
-  if (!isSignedIn) {
-    return null;
-  }
-
   if (view === 'settings') {
+    if (!isSignedIn) {
+      return (
+        <div className="max-w-4xl mx-auto px-4 py-8 text-center">
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">Mentorship settings</h1>
+          <p className="text-gray-600 mb-6">Sign in to manage your mentorship preferences</p>
+          <button
+            onClick={() => router.push(`/login?redirect_url=${encodeURIComponent(window.location.pathname)}`)}
+            className="inline-block bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium"
+          >
+            Sign in
+          </button>
+        </div>
+      );
+    }
     return (
       <div className="max-w-4xl mx-auto px-4 py-8">
         <div className="mb-6">
@@ -275,7 +285,13 @@ export default function MentorshipPage() {
 
         <div className="flex gap-4">
           <button
-            onClick={() => setView('settings')}
+            onClick={() => {
+              if (!isSignedIn) {
+                router.push(`/login?redirect_url=${encodeURIComponent(window.location.pathname)}`);
+              } else {
+                setView('settings');
+              }
+            }}
             className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-lg text-sm font-medium"
           >
             <Heart className="w-4 h-4" />
