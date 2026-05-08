@@ -2,215 +2,236 @@
 
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Tag, Calendar, Bookmark, Award } from 'lucide-react';
+import { Sparkles, Copy, Check, ExternalLink, Mail, ChevronDown, ChevronUp } from 'lucide-react';
 
-const Offers: React.FC = () => {
-  const [selectedCategory, setSelectedCategory] = useState('all');
+interface PerkPlan {
+  name: string;
+  originalPrice: string;
+  discountedPrice: string;
+  discountLabel: string;
+  bullets: string[];
+}
 
-  const offers = [
-    {
-      id: 1,
-      title: 'LinkedIn Premium - 50% Off',
-      category: 'professional',
-      company: 'LinkedIn',
-      validUntil: 'Dec 31, 2023',
-      description: 'Exclusive 50% discount on LinkedIn Premium annual subscription for VIT alumni.',
-      code: 'VITALUMNI50',
-      image: 'https://images.pexels.com/photos/267350/pexels-photo-267350.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1',
-    },
-    {
-      id: 2,
-      title: '20% Off on Apple Products',
-      category: 'tech',
-      company: 'Apple',
-      validUntil: 'Oct 15, 2023',
-      description: 'Special discount on MacBooks, iPads, and iPhones for VIT alumni through the Apple Education Store.',
-      code: 'VITAPPLE20',
-      image: 'https://images.pexels.com/photos/1294886/pexels-photo-1294886.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1',
-    },
-    {
-      id: 3,
-      title: 'Free Executive Health Checkup',
-      category: 'health',
-      company: 'Apollo Hospitals',
-      validUntil: 'Ongoing',
-      description: 'Complimentary executive health checkup once a year for all VIT alumni at any Apollo Hospital location.',
-      code: 'VITAPOLLO',
-      image: 'https://images.pexels.com/photos/127873/pexels-photo-127873.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1',
-    },
-    {
-      id: 4,
-      title: '30% Off on Udemy Courses',
-      category: 'education',
-      company: 'Udemy',
-      validUntil: 'Dec 31, 2023',
-      description: 'Special discount on all Udemy courses for continuous learning and skill development.',
-      code: 'VITUDEMY30',
-      image: 'https://images.pexels.com/photos/53957/pexels-photo-53957.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1',
-    },
-    {
-      id: 5,
-      title: 'Premium Hotel Discounts',
-      category: 'travel',
-      company: 'Marriott Hotels',
-      validUntil: 'Ongoing',
-      description: '25% off on room rates and complimentary breakfast at all Marriott hotels worldwide for VIT alumni.',
-      code: 'VITMARRIOTT',
-      image: 'https://images.pexels.com/photos/262047/pexels-photo-262047.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1',
-    },
-    {
-      id: 6,
-      title: 'Investment Advisory Services',
-      category: 'finance',
-      company: 'HDFC Securities',
-      validUntil: 'Ongoing',
-      description: 'Free investment advisory services and reduced brokerage fees exclusively for VIT alumni.',
-      code: 'VITHDFC',
-      image: 'https://images.pexels.com/photos/534216/pexels-photo-534216.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1',
-    },
-  ];
+interface Perk {
+  id: string;
+  partner: string;
+  headline: string;
+  oneLiner: string;
+  category: 'AI Tools' | 'Health' | 'Productivity' | 'Learning' | 'Other';
+  // Either a code OR a direct claim URL — sometimes both
+  promoCode?: string;
+  claimUrl?: string;
+  about: string;
+  offerDetails?: string;
+  bullets?: string[];
+  plans?: PerkPlan[];
+  howToAvail: string[];
+  supportEmail?: string;
+  links?: { label: string; href: string }[];
+  logo?: string; // emoji or short label fallback
+  accent: string; // tailwind color class for header
+}
 
-  const categories = [
-    { id: 'all', name: 'All Offers' },
-    { id: 'tech', name: 'Technology' },
-    { id: 'professional', name: 'Professional' },
-    { id: 'education', name: 'Education' },
-    { id: 'health', name: 'Health & Wellness' },
-    { id: 'travel', name: 'Travel' },
-    { id: 'finance', name: 'Finance' },
-  ];
+const PERKS: Perk[] = [
+  {
+    id: 'wispr-flow',
+    partner: 'Wispr Flow',
+    headline: '6 Months Free Pro Plan',
+    oneLiner: 'Get 6 months of Wispr Flow Pro for free.',
+    category: 'AI Tools',
+    promoCode: 'GROWTHXFLOWS',
+    claimUrl: 'https://wisprflow.ai/',
+    about:
+      "Wispr Flow is reimagining how humans interact with computers — making it as natural and effortless as talking to a close friend. Today, Wispr Flow is the first voice dictation platform people use more than their keyboards. Its context-aware, highly personalized system understands users accurately on the first try and works seamlessly across devices — anywhere you can type. Looking ahead to 2026, Wispr Flow is expanding beyond dictation to build native actions — an agentic framework that doesn't just listen, but understands intent and executes reliably. The team brings together AI researchers, designers, engineers, and growth operators focused on one goal: redefining human-computer interaction from the ground up. With 150% quarter-over-quarter revenue growth and $81M raised from leading VCs and angels, Wispr Flow is rapidly emerging as a category-defining company in AI-first computing.",
+    offerDetails: '6 months of free access to the Pro plan',
+    howToAvail: [
+      'Visit wisprflow.ai and download Wispr Flow',
+      'Log in or create your account',
+      "Click 'Upgrade Plan'",
+      'Select the monthly plan',
+      'Apply code GROWTHXFLOWS at checkout',
+    ],
+    logo: '🎙️',
+    accent: 'from-violet-500 to-indigo-600',
+  },
+  {
+    id: 'sarvam-ai',
+    partner: 'Sarvam AI',
+    headline: '$1,000 in Sarvam AI Credits',
+    oneLiner: 'Get 1 lakh credits (~$1,000 value) on Sarvam AI.',
+    category: 'AI Tools',
+    claimUrl: 'https://tally.so/r/mRN7W9',
+    about:
+      "Sarvam AI is a full-stack Generative AI company building the foundation of Sovereign AI for India, with sovereign models that deeply understand the country's culture and diversity. It enables governments, enterprises, and nonprofits to deploy AI agents and applications tailored for India, ensuring data sovereignty, cultural alignment, and trust at scale. Backed by Lightspeed, Peak XV, and Khosla Ventures, Sarvam AI is shaping India's AI future.",
+    offerDetails: '1 lakh Sarvam AI credits (~$1,000 value)',
+    bullets: [
+      'Speech-to-text — 23 languages, real-time + batch, speaker diarization',
+      'Text-to-speech — 30+ voices across 11 languages',
+      'Translation across 23 Indian languages',
+      'Document intelligence — OCR + extraction',
+      "Access to Sarvam's flagship LLMs (30B / 105B) — free, no credit consumption",
+    ],
+    howToAvail: [
+      'Fill the claim form linked below',
+      'Sign up at dashboard.sarvam.ai using the SAME email ID used in the form',
+      'Credits will be added automatically within 10–15 minutes',
+      "If credits don't appear: Dashboard → Billing → hard refresh, or log out and back in",
+    ],
+    supportEmail: 'developer@sarvam.ai',
+    links: [
+      { label: 'Claim form', href: 'https://tally.so/r/mRN7W9' },
+      { label: 'Docs', href: 'https://docs.sarvam.ai/' },
+      { label: 'Discord', href: 'https://discord.com/invite/5rAsykttcs' },
+      { label: 'Dashboard', href: 'https://dashboard.sarvam.ai/' },
+    ],
+    logo: '🇮🇳',
+    accent: 'from-orange-500 to-rose-600',
+  },
+  {
+    id: 'praan-health',
+    partner: 'Praan Health',
+    headline: 'Up to 67.5% Off on Parents Health Protocol',
+    oneLiner: '₹39,999/year plan at ₹12,999 — or ₹20,000/month plan at ₹10,000.',
+    category: 'Health',
+    claimUrl:
+      'https://www.praan.health/consultation?utm_source=growthx&utm_medium=partnership&utm_campaign=praan_partnership_growthx&utm_content=growthx_exclusive_praan_offer',
+    about:
+      'Praan Health helps families take better care of their parents — especially when health, mobility, energy, or consistency start becoming harder to manage with age. Over 5,000+ families trust Praan because the protocol is built around one simple idea: parents need care that is structured, safe, and human. Instead of juggling multiple doctors, nutritionists, trainers, lab reports, and reminders, Praan brings everything together into one integrated care team that works with your parents every single day.',
+    offerDetails: 'For parents, in-laws, or any aging family member. You can enroll both parents together.',
+    bullets: [
+      'Daily guidance, not just monthly check-ins',
+      'Structured exercises that are safe, slow-paced, and tailored to fitness levels',
+      'Food plans matched to routines, culture, and preferences',
+      'Praan Doctors oversee the entire protocol',
+      'Families stay updated and can track progress anytime',
+      'Small wins — better sleep, better energy, less pain — show up quickly',
+    ],
+    plans: [
+      {
+        name: 'Essential Protocol',
+        originalPrice: '₹39,999/year',
+        discountedPrice: '₹12,999/year',
+        discountLabel: '67.5% off',
+        bullets: [
+          'Live group strength training, 3×/week (144 sessions/year) — medically supervised, designed for 50+',
+          '12 Praan Doctor consultations/year + on-call support',
+          'Quarterly blood work & functional assessments',
+          'Dedicated 1:1 WhatsApp + app access',
+          'Minimum 3-month protocol duration',
+        ],
+      },
+      {
+        name: 'Comprehensive Protocol',
+        originalPrice: '₹20,000/month',
+        discountedPrice: '₹10,000/month',
+        discountLabel: '50% off',
+        bullets: [
+          'Personalised nutrition plan designed for older adults',
+          'One-on-one strength training, 3×/week',
+          'Doctor-led onboarding + monthly medical check-ins',
+          'Mental health support for sleep, stress, and emotional wellbeing',
+          'Daily accountability — private WhatsApp group with full care team & family',
+          'Welcome kit delivered to your parents home',
+        ],
+      },
+    ],
+    howToAvail: [
+      'Click "Book a consultation" below',
+      'Tell your Praan Advisor up front that you were referred via VIT Alumni Network',
+      'Your exclusive pricing is activated instantly',
+    ],
+    supportEmail: 'suryansh@praan.health',
+    logo: '❤️‍🩹',
+    accent: 'from-emerald-500 to-teal-600',
+  },
+];
 
-  const filteredOffers = selectedCategory === 'all'
-    ? offers
-    : offers.filter((offer) => offer.category === selectedCategory);
+const CATEGORIES = ['All', 'AI Tools', 'Health', 'Productivity', 'Learning', 'Other'] as const;
+
+export default function PerksPage() {
+  const [selectedCategory, setSelectedCategory] = useState<(typeof CATEGORIES)[number]>('All');
+  const filteredPerks = selectedCategory === 'All' ? PERKS : PERKS.filter((p) => p.category === selectedCategory);
 
   return (
     <>
       <section className="bg-gradient-to-r from-primary-700 to-primary-800 text-white py-16">
         <div className="container-custom">
-          <h1 className="text-3xl md:text-4xl font-bold mb-4 text-white">Exclusive Alumni Offers</h1>
-          <p className="text-xl text-white font-medium">
-            Special benefits and discounts available only to VIT alumni and students
+          <div className="flex items-center gap-2 text-sm text-white/80 mb-3">
+            <Sparkles className="w-4 h-4" />
+            <span>Perks for VITians</span>
+          </div>
+          <h1 className="text-3xl md:text-4xl font-bold mb-4 text-white">
+            Perks of being a VIT alumnus
+          </h1>
+          <p className="text-xl text-white font-medium max-w-2xl">
+            Hand-picked deals on AI tools, health protocols, and productivity software — exclusively for the VIT Alumni community.
           </p>
         </div>
       </section>
 
-      <section className="py-12 bg-white">
+      <section className="py-10 bg-white">
         <div className="container-custom">
-          <div className="flex overflow-x-auto pb-4 mb-8 -mx-4 px-4 scrollbar-hide">
+          {/* Category filter */}
+          <div className="flex overflow-x-auto pb-3 mb-6 -mx-4 px-4 scrollbar-hide">
             <div className="flex space-x-2">
-              {categories.map((category) => (
+              {CATEGORIES.map((c) => (
                 <button
-                  key={category.id}
+                  key={c}
                   className={`whitespace-nowrap px-4 py-2 rounded-full text-sm font-medium ${
-                    selectedCategory === category.id
+                    selectedCategory === c
                       ? 'bg-primary-600 text-white'
                       : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
                   }`}
-                  onClick={() => setSelectedCategory(category.id)}
+                  onClick={() => setSelectedCategory(c)}
                 >
-                  {category.name}
+                  {c}
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredOffers.map((offer) => (
-              <motion.div
-                key={offer.id}
-                className="card overflow-hidden hover:shadow-lg"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3 }}
-                whileHover={{ y: -5 }}
-              >
-                <div className="h-48 overflow-hidden">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={offer.image}
-                    alt={offer.title}
-                    className="w-full h-full object-cover transition-transform duration-500 hover:scale-110"
-                  />
-                </div>
-                <div className="p-6">
-                  <div className="flex justify-between items-start mb-3">
-                    <h3 className="text-xl font-semibold">{offer.title}</h3>
-                    <button className="text-neutral-400 hover:text-primary-500">
-                      <Bookmark size={20} />
-                    </button>
-                  </div>
-                  <div className="mb-4">
-                    <p className="text-neutral-600">{offer.description}</p>
-                  </div>
-                  <div className="space-y-2 text-sm text-neutral-500 mb-4">
-                    <div className="flex items-center">
-                      <Award size={16} className="mr-2" />
-                      <span>{offer.company}</span>
-                    </div>
-                    <div className="flex items-center">
-                      <Calendar size={16} className="mr-2" />
-                      <span>Valid until: {offer.validUntil}</span>
-                    </div>
-                    <div className="flex items-center">
-                      <Tag size={16} className="mr-2" />
-                      <span className="capitalize">{offer.category}</span>
-                    </div>
-                  </div>
-                  <div className="pt-4 border-t border-neutral-200 flex flex-col space-y-3">
-                    <div>
-                      <div className="text-xs text-neutral-500 mb-1">Promo Code:</div>
-                      <div className="bg-neutral-100 px-3 py-2 rounded-md font-mono text-sm font-semibold text-primary-800">
-                        {offer.code}
-                      </div>
-                    </div>
-                    <button className="btn btn-primary">Redeem offer (Coming Soon)</button>
-                  </div>
-                </div>
-              </motion.div>
+          {/* Perks grid */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {filteredPerks.map((perk) => (
+              <PerkCard key={perk.id} perk={perk} />
             ))}
           </div>
 
-          {filteredOffers.length === 0 && (
+          {filteredPerks.length === 0 && (
             <div className="text-center py-12">
-              <div className="text-5xl mb-4">🔍</div>
-              <h3 className="text-xl font-semibold mb-2">No offers found</h3>
-              <p className="text-neutral-600">
-                We couldn&apos;t find any offers in this category. Please check back later!
-              </p>
+              <p className="text-neutral-600">No perks in this category yet.</p>
             </div>
           )}
         </div>
       </section>
 
+      {/* Submit a perk */}
       <section className="py-12 bg-neutral-50">
         <div className="container-custom">
           <div className="bg-white rounded-lg shadow-sm p-6 md:p-8">
             <div className="flex flex-col md:flex-row gap-8 items-center">
               <div className="flex-1">
-                <h2 className="text-2xl font-bold mb-4">Submit an Offer</h2>
-                <p className="text-neutral-600 mb-6">
-                  Are you a VIT alumnus with a business that would like to offer exclusive discounts or benefits to the VIT community?
-                  Submit your offer for consideration.
+                <h2 className="text-2xl font-bold mb-3">Run a company? Add a perk for VITians.</h2>
+                <p className="text-neutral-600 mb-5">
+                  If you run a startup or product that VIT alumni would love, give them an exclusive deal here. Hundreds of engineers, founders, and operators see this page.
                 </p>
                 <a
-                  href="mailto:offers@vitalumni.com?subject=New%20Offer%20Submission%20-%20VIT%20Alumni&body=Dear%20VIT%20Alumni%20Team%2C%0A%0AI%20would%20like%20to%20submit%20an%20exclusive%20offer%20for%20the%20VIT%20alumni%20community.%0A%0ACompany%20Name%3A%20%0AContact%20Person%3A%20%0AEmail%3A%20%0APhone%3A%20%0A%0AOffer%20Details%3A%0A-%20Offer%20Title%3A%20%0A-%20Description%3A%20%0A-%20Discount%2FBenefit%3A%20%0A-%20Validity%20Period%3A%20%0A-%20Terms%20%26%20Conditions%3A%20%0A%0AThank%20you%20for%20considering%20my%20offer.%0A%0ABest%20regards%2C%0A"
-                  className="btn btn-primary inline-block text-center"
+                  href="mailto:perks@vitalumni.com?subject=New%20Perk%20Submission%20-%20VIT%20Alumni&body=Hi%20VIT%20Alumni%20Team%2C%0A%0AI%27d%20like%20to%20add%20a%20perk%20for%20the%20VIT%20alumni%20community.%0A%0ACompany%3A%20%0AYour%20Name%20%26%20Role%3A%20%0AYour%20VIT%20batch%20(if%20applicable)%3A%20%0A%0APerk%20Details%3A%0A-%20Headline%3A%20%0A-%20Description%3A%20%0A-%20Discount%2FBenefit%3A%20%0A-%20Promo%20code%20or%20claim%20URL%3A%20%0A-%20Validity%3A%20%0A%0AThanks%2C%0A"
+                  className="btn btn-primary inline-block"
                 >
-                  Submit Your Offer
+                  Submit a perk
                 </a>
               </div>
               <div className="flex-1">
-                <h2 className="text-2xl font-bold mb-4">Partner with Us</h2>
-                <p className="text-neutral-600 mb-6">
-                  VIT Alumni Association is always open to partnerships that provide value to our community.
-                  Reach out to discuss collaboration opportunities.
+                <h2 className="text-2xl font-bold mb-3">Want a partnership instead?</h2>
+                <p className="text-neutral-600 mb-5">
+                  Beyond perks — events, hiring drives, hackathons, sponsorships. Let&apos;s talk.
                 </p>
                 <a
-                  href="mailto:offers@vitalumni.com?subject=Partnership%20Inquiry%20-%20VIT%20Alumni&body=Dear%20VIT%20Alumni%20Team%2C%0A%0AI%20am%20interested%20in%20exploring%20partnership%20opportunities%20with%20the%20VIT%20Alumni%20Association.%0A%0ACompany%2FOrganization%20Name%3A%20%0AContact%20Person%3A%20%0AEmail%3A%20%0APhone%3A%20%0A%0APartnership%20Details%3A%0A-%20Type%20of%20Partnership%3A%20%0A-%20Proposed%20Collaboration%3A%20%0A-%20Target%20Audience%3A%20%0A-%20Expected%20Benefits%3A%20%0A-%20Timeline%3A%20%0A%0AAdditional%20Information%3A%0A%0A%0AThank%20you%20for%20your%20time%20and%20consideration.%0A%0ABest%20regards%2C%0A"
+                  href="mailto:perks@vitalumni.com?subject=Partnership%20Inquiry%20-%20VIT%20Alumni&body=Hi%20VIT%20Alumni%20Team%2C%0A%0AInterested%20in%20a%20partnership.%0A%0ACompany%3A%20%0AYour%20Name%20%26%20Role%3A%20%0A%0APartnership%20Type%3A%20%0AGoal%3A%20%0A%0AThanks%2C%0A"
                   className="btn btn-outline"
                 >
-                  Contact Us
+                  Contact us
                 </a>
               </div>
             </div>
@@ -219,6 +240,173 @@ const Offers: React.FC = () => {
       </section>
     </>
   );
-};
+}
 
-export default Offers;
+function PerkCard({ perk }: { perk: Perk }) {
+  const [expanded, setExpanded] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const copyCode = async () => {
+    if (!perk.promoCode) return;
+    try {
+      await navigator.clipboard.writeText(perk.promoCode);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Older browsers — silently ignore
+    }
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+      className="rounded-2xl bg-white border border-neutral-200 shadow-sm hover:shadow-lg overflow-hidden transition-shadow"
+    >
+      {/* Accent header strip */}
+      <div className={`h-2 bg-gradient-to-r ${perk.accent}`} />
+      <div className="p-6">
+        <div className="flex items-start justify-between gap-3 mb-3">
+          <div className="flex items-center gap-3">
+            <div className={`text-2xl w-12 h-12 rounded-lg bg-gradient-to-br ${perk.accent} flex items-center justify-center text-white shadow-sm`}>
+              {perk.logo || '🎁'}
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                {perk.partner} · {perk.category}
+              </p>
+              <h3 className="text-lg font-bold text-neutral-900 leading-tight">{perk.headline}</h3>
+            </div>
+          </div>
+        </div>
+
+        <p className="text-neutral-700 mb-5">{perk.oneLiner}</p>
+
+        {/* Code + claim */}
+        <div className="flex flex-col sm:flex-row gap-2 mb-5">
+          {perk.promoCode && (
+            <button
+              onClick={copyCode}
+              className="flex-1 inline-flex items-center justify-between px-4 py-3 rounded-lg border-2 border-dashed border-neutral-300 hover:border-primary-500 transition-colors group"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-xs uppercase tracking-wide text-neutral-500 flex-shrink-0">Code</span>
+                <span className="font-mono font-bold text-neutral-900 truncate">{perk.promoCode}</span>
+              </div>
+              {copied ? (
+                <span className="flex items-center gap-1 text-sm text-emerald-700 flex-shrink-0">
+                  <Check className="w-4 h-4" /> Copied
+                </span>
+              ) : (
+                <span className="flex items-center gap-1 text-sm text-neutral-500 group-hover:text-primary-600 flex-shrink-0">
+                  <Copy className="w-3.5 h-3.5" /> Copy
+                </span>
+              )}
+            </button>
+          )}
+          {perk.claimUrl && (
+            <a
+              href={perk.claimUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-1.5 px-5 py-3 rounded-lg bg-primary-600 hover:bg-primary-700 text-white font-medium text-sm whitespace-nowrap"
+            >
+              {perk.promoCode ? 'Visit site' : 'Claim now'}
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          )}
+        </div>
+
+        {/* Plans (Praan only — but generic) */}
+        {perk.plans && perk.plans.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
+            {perk.plans.map((plan) => (
+              <div key={plan.name} className="rounded-lg border border-neutral-200 p-4 bg-neutral-50">
+                <div className="flex items-baseline justify-between mb-1">
+                  <h4 className="font-semibold text-neutral-900">{plan.name}</h4>
+                  <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                    {plan.discountLabel}
+                  </span>
+                </div>
+                <p className="text-sm text-neutral-500 line-through">{plan.originalPrice}</p>
+                <p className="text-lg font-bold text-neutral-900 mb-2">{plan.discountedPrice}</p>
+                <ul className="text-xs text-neutral-600 space-y-1">
+                  {plan.bullets.map((b, i) => (
+                    <li key={i} className="flex items-start gap-1.5">
+                      <span className="text-emerald-600 flex-shrink-0">✓</span>
+                      <span>{b}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* What you get bullets */}
+        {perk.bullets && perk.bullets.length > 0 && (
+          <div className="mb-4">
+            <p className="text-sm font-semibold text-neutral-800 mb-2">What you get</p>
+            <ul className="space-y-1.5">
+              {perk.bullets.map((b, i) => (
+                <li key={i} className="text-sm text-neutral-700 flex items-start gap-2">
+                  <span className="text-primary-600 mt-1 flex-shrink-0">•</span>
+                  <span>{b}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* Expand for full details */}
+        <button
+          onClick={() => setExpanded((v) => !v)}
+          className="text-sm text-primary-600 hover:text-primary-700 font-medium inline-flex items-center gap-1"
+        >
+          {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          {expanded ? 'Hide details' : 'How to redeem & about'}
+        </button>
+
+        {expanded && (
+          <div className="mt-4 pt-4 border-t border-neutral-200 space-y-4">
+            {perk.offerDetails && (
+              <div>
+                <p className="text-sm font-semibold text-neutral-800 mb-1">Offer details</p>
+                <p className="text-sm text-neutral-600">{perk.offerDetails}</p>
+              </div>
+            )}
+            <div>
+              <p className="text-sm font-semibold text-neutral-800 mb-2">How to claim</p>
+              <ol className="space-y-1.5 text-sm text-neutral-700 list-decimal list-inside">
+                {perk.howToAvail.map((step, i) => (
+                  <li key={i}>{step}</li>
+                ))}
+              </ol>
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-neutral-800 mb-1">About {perk.partner}</p>
+              <p className="text-sm text-neutral-600 leading-relaxed">{perk.about}</p>
+            </div>
+            {(perk.supportEmail || (perk.links && perk.links.length > 0)) && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+                {perk.supportEmail && (
+                  <a href={`mailto:${perk.supportEmail}`} className="inline-flex items-center gap-1 text-primary-600 hover:text-primary-800">
+                    <Mail className="w-3.5 h-3.5" />
+                    {perk.supportEmail}
+                  </a>
+                )}
+                {perk.links?.map((l) => (
+                  <a key={l.label} href={l.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary-600 hover:text-primary-800">
+                    {l.label}
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </motion.div>
+  );
+}
