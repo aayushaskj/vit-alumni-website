@@ -352,6 +352,11 @@ function Thread({
     const { unsubscribe } = subscribePrivate(client, `private-conv-${conversationId}`, {
       'message:new': (data: unknown) => {
         const m = data as { id: string; senderId: string; content: string; createdAt: string };
+        // Ignore echoes of messages WE sent — the POST response already
+        // appended the real message to state, and Pusher fans out to the
+        // sender too (it's a channel-wide event). Without this, our own
+        // messages show up twice (once from POST, once from Pusher).
+        if (m.senderId === meId) return;
         setMessagesList((prev) => {
           if (prev.some((p) => p.id === m.id)) return prev;
           return [
@@ -368,9 +373,7 @@ function Thread({
           ];
         });
         scrollToBottom();
-        if (m.senderId !== meId) {
-          markRead().then(onMessageSent);
-        }
+        markRead().then(onMessageSent);
       },
       'message:read': (data: unknown) => {
         const { byUserId } = data as { byUserId: string };
