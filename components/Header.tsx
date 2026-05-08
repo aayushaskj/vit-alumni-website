@@ -20,8 +20,8 @@ const Header = () => {
     { name: 'Home', href: '/' },
     { name: 'Alumni Network', href: '/network' },
     { name: 'Jobs & Internships', href: '/jobs' },
-    { name: 'Office Bearers', href: '/office-bearers' },
-    { name: 'Alumni Map', href: '/alumni-map' },
+    { name: 'Events', href: '/events' },
+    { name: 'Mentorship', href: '/mentorship' },
     { name: 'Exclusive Offers', href: '/offers' },
   ];
 

@@ -1,25 +1,518 @@
 'use client';
 
-import { motion } from 'framer-motion';
+import { useEffect, useMemo, useState } from 'react';
+import { useAuth, useUser } from '@clerk/nextjs';
+import { useRouter } from 'next/navigation';
+import {
+  Loader2,
+  Search,
+  Users,
+  Heart,
+  X,
+  CheckCircle2,
+  Building2,
+  GraduationCap,
+  MapPin,
+  Linkedin,
+} from 'lucide-react';
+
+interface Alumni {
+  id: string;
+  fullName: string;
+  email: string;
+  campus: string | null;
+  batchYear: number | null;
+  department: string | null;
+  currentCompany: string | null;
+  currentPosition: string | null;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  bio: string | null;
+  profileImageUrl: string | null;
+  linkedinUrl: string | null;
+  isVerified: boolean;
+  isOpenToMentor: boolean;
+}
+
+const PAGE_SIZE = 12;
 
 export default function MentorshipPage() {
-  return (
-    <section className="section bg-white">
-      <div className="container-custom">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-        >
-          <h1 className="text-4xl font-bold mb-4">Mentorship Program</h1>
-          <p className="text-lg text-neutral-600">
-            Connect with mentors and mentees in the VIT alumni community.
-          </p>
-          <div className="mt-8 p-8 bg-neutral-50 rounded-lg">
-            <p className="text-neutral-600">Mentorship feature coming soon...</p>
-          </div>
-        </motion.div>
+  const { isLoaded, isSignedIn } = useUser();
+  const { getToken } = useAuth();
+  const router = useRouter();
+
+  const [view, setView] = useState<'browse' | 'settings'>('browse');
+  const [mentors, setMentors] = useState<Alumni[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [userProfile, setUserProfile] = useState<Alumni | null>(null);
+  const [userLoading, setUserLoading] = useState(false);
+  const [userError, setUserError] = useState<string | null>(null);
+
+  const [showRequestModal, setShowRequestModal] = useState(false);
+  const [selectedMentor, setSelectedMentor] = useState<Alumni | null>(null);
+  const [requestGoals, setRequestGoals] = useState('');
+  const [requestMessage, setRequestMessage] = useState('');
+  const [requestSubmitting, setRequestSubmitting] = useState(false);
+  const [requestError, setRequestError] = useState<string | null>(null);
+  const [requestSuccess, setRequestSuccess] = useState(false);
+
+  const [toggleMentorLoading, setToggleMentorLoading] = useState(false);
+  const [toggleMentorError, setToggleMentorError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isLoaded && !isSignedIn) {
+      router.replace('/login');
+    }
+  }, [isLoaded, isSignedIn, router]);
+
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn) return;
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const token = await getToken();
+        const res = await fetch('/api/alumni?limit=200', {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!res.ok) throw new Error(`Failed to load mentors (${res.status})`);
+        const data: Alumni[] = await res.json();
+        if (!cancelled) {
+          setMentors(data.filter((a) => a.isOpenToMentor));
+        }
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : 'Failed to load mentors');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [isLoaded, isSignedIn, getToken]);
+
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn || view !== 'settings') return;
+    let cancelled = false;
+    (async () => {
+      setUserLoading(true);
+      setUserError(null);
+      try {
+        const token = await getToken();
+        const res = await fetch('/api/profile/me', {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!res.ok) throw new Error(`Failed to load profile (${res.status})`);
+        const data: Alumni = await res.json();
+        if (!cancelled) setUserProfile(data);
+      } catch (e) {
+        if (!cancelled) setUserError(e instanceof Error ? e.message : 'Failed to load profile');
+      } finally {
+        if (!cancelled) setUserLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [isLoaded, isSignedIn, getToken, view]);
+
+  const filtered = useMemo(() => {
+    let list = mentors;
+    if (search.trim()) {
+      const q = search.trim().toLowerCase();
+      list = list.filter((m) =>
+        [m.fullName, m.currentCompany, m.department, m.city, m.bio]
+          .filter(Boolean)
+          .some((v) => v!.toLowerCase().includes(q))
+      );
+    }
+    return list;
+  }, [mentors, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const pageItems = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  const handleRequestOpen = (mentor: Alumni) => {
+    setSelectedMentor(mentor);
+    setRequestGoals('');
+    setRequestMessage('');
+    setRequestError(null);
+    setRequestSuccess(false);
+    setShowRequestModal(true);
+  };
+
+  const handleRequestSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRequestSubmitting(true);
+    setRequestError(null);
+    try {
+      setRequestSuccess(true);
+      setTimeout(() => {
+        setShowRequestModal(false);
+      }, 2000);
+    } catch (e) {
+      setRequestError(e instanceof Error ? e.message : 'Failed to submit request');
+    } finally {
+      setRequestSubmitting(false);
+    }
+  };
+
+  const handleToggleMentor = async () => {
+    if (!userProfile) return;
+    setToggleMentorLoading(true);
+    setToggleMentorError(null);
+    try {
+      const token = await getToken();
+      const res = await fetch('/api/profile/me', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          isOpenToMentor: !userProfile.isOpenToMentor,
+        }),
+      });
+      if (!res.ok) throw new Error('Failed to update profile');
+      const updated = await res.json();
+      setUserProfile(updated);
+    } catch (e) {
+      setToggleMentorError(e instanceof Error ? e.message : 'Failed to update');
+    } finally {
+      setToggleMentorLoading(false);
+    }
+  };
+
+  if (!isLoaded || loading || (view === 'settings' && userLoading)) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
       </div>
-    </section>
+    );
+  }
+
+  if (!isSignedIn) {
+    return null;
+  }
+
+  if (view === 'settings') {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-8">
+        <div className="mb-6">
+          <h1 className="text-3xl font-bold text-gray-900 mb-1">Mentorship settings</h1>
+          <p className="text-gray-600">Control your mentorship preferences</p>
+        </div>
+
+        {userError && (
+          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm mb-6">
+            {userError}
+          </div>
+        )}
+
+        {userProfile && (
+          <div className="bg-white rounded-xl border border-gray-200 p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900 mb-1">Become a mentor</h2>
+                <p className="text-gray-600">Let other alumni know you're open to mentoring them</p>
+              </div>
+              <button
+                onClick={handleToggleMentor}
+                disabled={toggleMentorLoading}
+                className={`px-6 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  userProfile.isOpenToMentor
+                    ? 'bg-green-100 hover:bg-green-200 text-green-700 border border-green-300'
+                    : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-300'
+                } disabled:opacity-50`}
+              >
+                {toggleMentorLoading ? <Loader2 className="w-4 h-4 animate-spin inline mr-2" /> : null}
+                {userProfile.isOpenToMentor ? 'You are a mentor' : 'Become a mentor'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="mt-4">
+          <button
+            onClick={() => setView('browse')}
+            className="text-blue-600 hover:text-blue-700 font-medium"
+          >
+            Back to browsing
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 py-8">
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold text-gray-900 mb-1">Find a mentor</h1>
+        <p className="text-gray-600 mb-6">
+          {mentors.length === 0
+            ? 'No mentors available yet.'
+            : `Showing ${filtered.length} mentor${filtered.length === 1 ? '' : 's'} ready to help.`}
+        </p>
+
+        <div className="flex gap-4">
+          <button
+            onClick={() => setView('settings')}
+            className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-lg text-sm font-medium"
+          >
+            <Heart className="w-4 h-4" />
+            Become a mentor
+          </button>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-xl border border-gray-200 p-4 mb-6">
+        <div className="relative">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+            placeholder="Search by name, company, expertise, location…"
+            className="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+      </div>
+
+      {error && (
+        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm mb-6">
+          {error}
+        </div>
+      )}
+
+      {!error && filtered.length === 0 && (
+        <div className="bg-white rounded-xl border border-gray-200 p-10 text-center">
+          <Users className="w-10 h-10 text-gray-400 mx-auto mb-3" />
+          <h3 className="text-lg font-semibold text-gray-900 mb-1">No mentors found</h3>
+          <p className="text-gray-600 text-sm max-w-md mx-auto mb-4">
+            {mentors.length === 0
+              ? 'No alumni are currently offering mentorship. Check back soon!'
+              : 'Try a different search.'}
+          </p>
+        </div>
+      )}
+
+      {pageItems.length > 0 && (
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 mb-8">
+            {pageItems.map((mentor) => (
+              <MentorCard
+                key={mentor.id}
+                mentor={mentor}
+                onRequest={() => handleRequestOpen(mentor)}
+              />
+            ))}
+          </div>
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-gray-600">Page {page} of {totalPages}</p>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={page === 1}
+                  className="px-3 py-1.5 rounded-lg border border-gray-300 text-sm disabled:opacity-50 hover:bg-gray-50"
+                >
+                  Previous
+                </button>
+                <button
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={page === totalPages}
+                  className="px-3 py-1.5 rounded-lg border border-gray-300 text-sm disabled:opacity-50 hover:bg-gray-50"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {showRequestModal && selectedMentor && (
+        <Modal onClose={() => setShowRequestModal(false)}>
+          <div className="w-full max-w-md">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold text-gray-900">Request mentorship</h2>
+              <button
+                onClick={() => setShowRequestModal(false)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="text-sm text-gray-600 mb-4">
+              Requesting mentorship from <strong>{selectedMentor.fullName}</strong>
+            </p>
+
+            {requestSuccess ? (
+              <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm text-center">
+                Your request has been noted! Mentorship features coming soon.
+              </div>
+            ) : (
+              <form onSubmit={handleRequestSubmit} className="space-y-4">
+                {requestError && (
+                  <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+                    {requestError}
+                  </div>
+                )}
+
+                <label className="block">
+                  <span className="text-sm font-medium text-gray-700 mb-1 block">Your goals *</span>
+                  <textarea
+                    value={requestGoals}
+                    onChange={(e) => setRequestGoals(e.target.value)}
+                    placeholder="What do you hope to learn or accomplish with a mentor…"
+                    required
+                    minLength={10}
+                    maxLength={500}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white min-h-[100px]"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="text-sm font-medium text-gray-700 mb-1 block">Message (optional)</span>
+                  <textarea
+                    value={requestMessage}
+                    onChange={(e) => setRequestMessage(e.target.value)}
+                    placeholder="Say something about yourself…"
+                    maxLength={500}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white min-h-[80px]"
+                  />
+                </label>
+
+                <div className="flex gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowRequestModal(false)}
+                    className="flex-1 px-4 py-2 rounded-lg border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={requestSubmitting}
+                    className="flex-1 inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium"
+                  >
+                    {requestSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+                    {requestSubmitting ? 'Sending…' : 'Request mentorship'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function MentorCard({ mentor, onRequest }: { mentor: Alumni; onRequest: () => void }) {
+  const initials = (mentor.fullName || 'U')
+    .split(' ')
+    .map((p) => p[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 p-5 hover:shadow-md transition-shadow">
+      <div className="flex items-start gap-3 mb-3">
+        {mentor.profileImageUrl ? (
+          <img src={mentor.profileImageUrl} alt={mentor.fullName} className="w-14 h-14 rounded-full object-cover" />
+        ) : (
+          <div className="w-14 h-14 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-semibold">
+            {initials}
+          </div>
+        )}
+        <div className="flex-1 min-w-0">
+          <h3 className="font-semibold text-gray-900 truncate flex items-center gap-1">
+            {mentor.fullName}
+            {mentor.isVerified && <CheckCircle2 className="w-4 h-4 text-blue-600 flex-shrink-0" />}
+          </h3>
+          {mentor.currentPosition && (
+            <p className="text-sm text-gray-600 truncate">{mentor.currentPosition}</p>
+          )}
+        </div>
+      </div>
+
+      <div className="space-y-1.5 text-sm text-gray-600 mb-3">
+        {mentor.currentCompany && (
+          <div className="flex items-center gap-1.5">
+            <Building2 className="w-3.5 h-3.5 flex-shrink-0" />
+            <span className="truncate">{mentor.currentCompany}</span>
+          </div>
+        )}
+        <div className="flex items-center gap-1.5">
+          <GraduationCap className="w-3.5 h-3.5 flex-shrink-0" />
+          <span className="truncate">VIT {mentor.campus}{mentor.batchYear ? ` · '${String(mentor.batchYear).slice(-2)}` : ''}</span>
+        </div>
+        {mentor.city && (
+          <div className="flex items-center gap-1.5">
+            <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
+            <span className="truncate">{mentor.city}{mentor.country && mentor.country !== 'India' ? `, ${mentor.country}` : ''}</span>
+          </div>
+        )}
+      </div>
+
+      {mentor.bio && (
+        <p className="text-sm text-gray-600 mb-3 line-clamp-2">{mentor.bio}</p>
+      )}
+
+      <div className="flex items-center gap-2 pt-3 border-t border-gray-100">
+        {mentor.linkedinUrl && (
+          <a
+            href={mentor.linkedinUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-gray-500 hover:text-blue-700"
+            title="LinkedIn"
+          >
+            <Linkedin className="w-4 h-4" />
+          </a>
+        )}
+        <button
+          onClick={onRequest}
+          className="ml-auto inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white"
+        >
+          Request
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Modal({
+  onClose,
+  children,
+}: {
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  useEffect(() => {
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleEsc);
+    return () => document.removeEventListener('keydown', handleEsc);
+  }, [onClose]);
+
+  return (
+    <div
+      className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="bg-white rounded-xl shadow-xl p-6 max-h-[90vh] overflow-y-auto">
+        {children}
+      </div>
+    </div>
   );
 }
