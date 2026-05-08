@@ -49,7 +49,8 @@ export async function GET() {
   if (!me) return NextResponse.json([]);
 
   // For each conversation I'm in, return the other participant's info,
-  // last message, and unread count.
+  // last message, and unread count. Filter out self-conversations
+  // (legacy rows where participant1 == participant2).
   const rows = await db
     .select({
       id: conversations.id,
@@ -59,7 +60,12 @@ export async function GET() {
       participant2Id: conversations.participant2Id,
     })
     .from(conversations)
-    .where(or(eq(conversations.participant1Id, me.id), eq(conversations.participant2Id, me.id)))
+    .where(
+      and(
+        or(eq(conversations.participant1Id, me.id), eq(conversations.participant2Id, me.id))!,
+        sql`${conversations.participant1Id} <> ${conversations.participant2Id}`
+      )
+    )
     .orderBy(desc(conversations.lastMessageAt), desc(conversations.createdAt))
     .limit(100);
 

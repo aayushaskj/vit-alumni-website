@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
-import { and, eq, ilike, or, sql, desc } from 'drizzle-orm';
+import { and, eq, ne, ilike, or, sql, desc } from 'drizzle-orm';
 import { db } from '@/db';
 import { alumniProfiles } from '@/db/schema';
 
@@ -21,6 +21,13 @@ export async function GET(req: Request) {
     const offset = Number(searchParams.get('offset')) || 0;
 
     const conds = [eq(alumniProfiles.isProfilePublic, true)];
+
+    // If signed in, exclude the caller's own profile from the directory —
+    // you never want to see yourself as a 'message me' card.
+    const { userId } = await auth();
+    if (userId) {
+      conds.push(ne(alumniProfiles.clerkUserId, userId));
+    }
 
     if (batch) conds.push(eq(alumniProfiles.batchYear, batch));
     if (department) conds.push(ilike(alumniProfiles.department, `%${department}%`));
