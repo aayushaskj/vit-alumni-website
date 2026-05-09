@@ -19,7 +19,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: '/events',           changeFrequency: 'daily',   priority: 0.8 },
     { path: '/mentorship',       changeFrequency: 'weekly',  priority: 0.8 },
     { path: '/offers',           changeFrequency: 'weekly',  priority: 0.7 },
-    { path: '/office-bearers',   changeFrequency: 'monthly', priority: 0.5 },
     { path: '/alumni-map',       changeFrequency: 'weekly',  priority: 0.6 },
     { path: '/login',            changeFrequency: 'yearly',  priority: 0.3 },
   ];
