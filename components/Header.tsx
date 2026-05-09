@@ -36,8 +36,9 @@ const Header = () => {
         <div className="flex items-center justify-between h-16 md:h-20">
           <Link href="/" className="flex items-center space-x-3">
             <Logo />
-            <div className="hidden md:block">
+            <div className="hidden md:flex items-baseline gap-2">
               <span className="text-xl font-bold text-white">VIT Alumni Association</span>
+              <span className="text-[11px] uppercase tracking-wider text-white/55 font-medium">(not official)</span>
             </div>
           </Link>
 

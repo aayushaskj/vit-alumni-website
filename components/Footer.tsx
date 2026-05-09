@@ -10,12 +10,13 @@ const Footer = () => {
       <div className="container-custom">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           <div className="space-y-4">
-            <div className="flex items-center space-x-2">
+            <div className="flex items-baseline space-x-2">
               <Logo />
               <span className="text-xl font-bold">VIT Alumni Association</span>
+              <span className="text-[11px] uppercase tracking-wider text-white/55 font-medium">(not official)</span>
             </div>
             <p className="text-neutral-300 text-sm max-w-xs">
-              Connecting over 100,000 VIT alumni worldwide through networking, mentorship, and exclusive opportunities.
+              An independent community for VITians — not affiliated with or endorsed by VIT University.
             </p>
           </div>
 
@@ -48,7 +49,7 @@ const Footer = () => {
 
         <div className="flex flex-col md:flex-row md:justify-between gap-4">
           <p className="text-neutral-400 text-sm">
-            &copy; {new Date().getFullYear()} VIT Alumni Association. All rights reserved.
+            &copy; {new Date().getFullYear()} VIT Alumni Association (not official). An independent community by VITians.
           </p>
         </div>
       </div>
