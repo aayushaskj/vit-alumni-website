@@ -47,6 +47,19 @@ const Footer = () => {
 
         <hr className="border-neutral-700 my-8" />
 
+        <div className="rounded-lg border border-white/10 bg-white/5 p-5 mb-6">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-300 mb-2">
+            Disclaimer
+          </p>
+          <p className="text-neutral-300 text-sm leading-relaxed max-w-3xl">
+            This is a student/alumni-designed website built with the simple intent of connecting
+            VITians. It has nothing to do with the official VITAA run by the college. That said,
+            we&apos;d love it if VITAA takes inspiration from this and builds a platform that helps
+            connect more VITians — they&apos;re better suited, trusted, funded, and positioned than us
+            to do so.
+          </p>
+        </div>
+
         <div className="flex flex-col md:flex-row md:justify-between gap-4">
           <p className="text-neutral-400 text-sm">
             &copy; {new Date().getFullYear()} VIT Alumni Association (not official). An independent community by VITians.
