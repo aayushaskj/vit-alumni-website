@@ -130,6 +130,8 @@ export default function MentorshipPage() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const pageItems = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
+  const [createdConvId, setCreatedConvId] = useState<string | null>(null);
+
   const handleRequestOpen = (mentor: Alumni) => {
     if (!isSignedIn) {
       router.push(`/login?redirect_url=${encodeURIComponent(window.location.pathname)}`);
@@ -140,12 +142,18 @@ export default function MentorshipPage() {
     setRequestMessage('');
     setRequestError(null);
     setRequestSuccess(false);
+    setCreatedConvId(null);
     setShowRequestModal(true);
   };
 
   const handleRequestSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedMentor) return;
+    const pitch = requestGoals.trim();
+    if (pitch.length < 20) {
+      setRequestError('Tell them a little more — at least 20 characters.');
+      return;
+    }
     setRequestSubmitting(true);
     setRequestError(null);
     try {
@@ -158,18 +166,15 @@ export default function MentorshipPage() {
         },
         body: JSON.stringify({
           mentorId: selectedMentor.id,
-          goals: requestGoals.trim(),
-          requestMessage: requestMessage.trim(),
+          goals: pitch,
         }),
       });
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || `Request failed (${res.status})`);
+        throw new Error(data.error || `Request failed (${res.status})`);
       }
+      setCreatedConvId(data.conversationId || null);
       setRequestSuccess(true);
-      setTimeout(() => {
-        setShowRequestModal(false);
-      }, 2000);
     } catch (e) {
       setRequestError(e instanceof Error ? e.message : 'Failed to submit request');
     } finally {
@@ -386,8 +391,30 @@ export default function MentorshipPage() {
             </p>
 
             {requestSuccess ? (
-              <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm text-center">
-                Your request has been noted! Mentorship features coming soon.
+              <div className="space-y-4">
+                <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-lg text-sm">
+                  <strong>Sent.</strong> Your message landed in {selectedMentor.fullName.split(' ')[0]}&apos;s inbox.
+                  When they reply, you&apos;ll get a notification.
+                </div>
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowRequestModal(false)}
+                    className="flex-1 px-4 py-2 rounded-lg border border-neutral-300 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
+                  >
+                    Close
+                  </button>
+                  {createdConvId && (
+                    <button
+                      type="button"
+                      onClick={() => router.push(`/messages?c=${createdConvId}`)}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold text-white hover:opacity-90"
+                      style={{ backgroundColor: '#0A2A5E' }}
+                    >
+                      Open conversation
+                    </button>
+                  )}
+                </div>
               </div>
             ) : (
               <form onSubmit={handleRequestSubmit} className="space-y-4">
@@ -397,45 +424,45 @@ export default function MentorshipPage() {
                   </div>
                 )}
 
+                <p className="text-xs text-neutral-500 -mt-1">
+                  This becomes the first message in a chat with {selectedMentor.fullName.split(' ')[0]}.
+                  After this, it&apos;s a normal conversation.
+                </p>
+
                 <label className="block">
-                  <span className="text-sm font-medium text-gray-700 mb-1 block">Your goals *</span>
+                  <span className="text-sm font-medium text-neutral-700 mb-1 block">Your message</span>
                   <textarea
                     value={requestGoals}
                     onChange={(e) => setRequestGoals(e.target.value)}
-                    placeholder="What do you hope to learn or accomplish with a mentor…"
+                    placeholder={`Hi ${selectedMentor.fullName.split(' ')[0]} — I'm a ${userProfile?.batchYear ? `'${String(userProfile.batchYear).slice(-2)} ` : ''}VITian working on… and I'd love your guidance with…`}
                     required
-                    minLength={10}
-                    maxLength={500}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white min-h-[100px]"
+                    minLength={20}
+                    maxLength={2000}
+                    rows={6}
+                    className="w-full px-3 py-2 rounded-lg border border-neutral-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#0A2A5E] focus:border-transparent bg-white"
                   />
-                </label>
-
-                <label className="block">
-                  <span className="text-sm font-medium text-gray-700 mb-1 block">Message (optional)</span>
-                  <textarea
-                    value={requestMessage}
-                    onChange={(e) => setRequestMessage(e.target.value)}
-                    placeholder="Say something about yourself…"
-                    maxLength={500}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white min-h-[80px]"
-                  />
+                  <div className="flex justify-between mt-1 text-[11px] text-neutral-400">
+                    <span>{requestGoals.trim().length < 20 ? `${20 - requestGoals.trim().length} more characters` : 'Looking good'}</span>
+                    <span>{requestGoals.length}/2000</span>
+                  </div>
                 </label>
 
                 <div className="flex gap-3 pt-2">
                   <button
                     type="button"
                     onClick={() => setShowRequestModal(false)}
-                    className="flex-1 px-4 py-2 rounded-lg border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                    className="flex-1 px-4 py-2 rounded-lg border border-neutral-300 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={requestSubmitting}
-                    className="flex-1 inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium"
+                    className="flex-1 inline-flex items-center justify-center gap-2 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:opacity-90"
+                    style={{ backgroundColor: '#0A2A5E' }}
                   >
                     {requestSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-                    {requestSubmitting ? 'Sending…' : 'Request mentorship'}
+                    {requestSubmitting ? 'Sending…' : 'Send message'}
                   </button>
                 </div>
               </form>

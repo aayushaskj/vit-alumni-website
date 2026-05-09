@@ -193,6 +193,7 @@ export function mentorshipRequestSentEmail(p: {
   to: string;
   menteeName: string;
   mentorName: string;
+  conversationId: string;
 }) {
   return sendEmail({
     tag: 'mentorship_request_sent',
@@ -200,13 +201,13 @@ export function mentorshipRequestSentEmail(p: {
     subject: `Your mentorship request to ${p.mentorName} was sent`,
     html: layout({
       title: 'Request sent',
-      preheader: `${p.mentorName} now sees your request and can respond.`,
+      preheader: `${p.mentorName} now has your message in their inbox.`,
       body: `
         <p style="margin:0 0 12px;">Hey ${escape(p.menteeName.split(' ')[0])},</p>
-        <p style="margin:0 0 12px;">Your mentorship request reached <strong>${escape(p.mentorName)}</strong>. They'll see it on their dashboard and we've nudged them by email.</p>
-        <p style="margin:0;color:#64748b;font-size:13px;">Most senior alumni reply within a few days. We'll let you know the moment they respond.</p>
+        <p style="margin:0 0 12px;">Your mentorship request landed in <strong>${escape(p.mentorName)}</strong>'s inbox as a direct message. We've also nudged them by email.</p>
+        <p style="margin:0;color:#64748b;font-size:13px;">Most senior alumni reply within a few days. When they do, you'll get a new-message notification.</p>
       `,
-      cta: { label: 'View my requests', url: `${APP_URL}/mentorship` },
+      cta: { label: 'Open conversation', url: `${APP_URL}/messages?c=${p.conversationId}` },
     }),
   });
 }
@@ -218,6 +219,7 @@ export function mentorshipRequestReceivedEmail(p: {
   menteeBatch?: number | null;
   menteeCompany?: string | null;
   goals: string;
+  conversationId: string;
 }) {
   const credentials = [
     p.menteeBatch ? `Class of ${p.menteeBatch}` : null,
@@ -242,7 +244,7 @@ export function mentorshipRequestReceivedEmail(p: {
         </table>
         <p style="margin:0;color:#64748b;font-size:13px;">No pressure — accept, decline, or reply with questions, all from your dashboard.</p>
       `,
-      cta: { label: 'Respond to request', url: `${APP_URL}/mentorship` },
+      cta: { label: 'Reply in messages', url: `${APP_URL}/messages?c=${p.conversationId}` },
     }),
   });
 }
