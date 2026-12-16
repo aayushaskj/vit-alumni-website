@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
-import { eq, or, and, desc } from 'drizzle-orm';
+import { eq, or, and, desc, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
 import { alumniProfiles, connections, notifications } from '@/db/schema';
@@ -41,7 +41,43 @@ export async function GET(req: Request) {
       .where(cond)
       .orderBy(desc(connections.createdAt));
 
-    return NextResponse.json(rows);
+    const otherIds = [
+      ...new Set(rows.map((r) => (r.requesterId === me.id ? r.recipientId : r.requesterId))),
+    ];
+    const others = otherIds.length
+      ? await db
+          .select({
+            id: alumniProfiles.id,
+            name: alumniProfiles.fullName,
+            photo: alumniProfiles.profileImageUrl,
+            company: alumniProfiles.currentCompany,
+            position: alumniProfiles.currentPosition,
+            batch: alumniProfiles.batchYear,
+            campus: alumniProfiles.campus,
+            city: alumniProfiles.city,
+            linkedinUrl: alumniProfiles.linkedinUrl,
+          })
+          .from(alumniProfiles)
+          .where(inArray(alumniProfiles.id, otherIds))
+      : [];
+    const byId = new Map(others.map((o) => [o.id, o]));
+
+    return NextResponse.json(
+      rows.map((r) => {
+        const outgoing = r.requesterId === me.id;
+        const other = byId.get(outgoing ? r.recipientId : r.requesterId) ?? null;
+        return {
+          ...r,
+          direction: outgoing ? 'outgoing' : 'incoming',
+          other,
+          otherName: other?.name ?? null,
+          otherPhoto: other?.photo ?? null,
+          otherCompany: other?.company ?? null,
+          otherPosition: other?.position ?? null,
+          otherBatch: other?.batch ?? null,
+        };
+      })
+    );
   } catch (err) {
     console.error(err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
@@ -80,6 +116,15 @@ export async function POST(req: Request) {
         { error: "You can't connect with yourself" },
         { status: 400 }
       );
+    }
+
+    const [recipient] = await db
+      .select({ id: alumniProfiles.id })
+      .from(alumniProfiles)
+      .where(eq(alumniProfiles.id, parsed.data.recipientId))
+      .limit(1);
+    if (!recipient) {
+      return NextResponse.json({ error: 'Member not found' }, { status: 404 });
     }
 
     // Check for duplicate (in either direction)

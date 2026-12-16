@@ -108,12 +108,39 @@ export async function POST(req: Request) {
         name: alumniProfiles.fullName,
         email: alumniProfiles.email,
         emailOnMentorship: alumniProfiles.emailOnMentorship,
+        isProfilePublic: alumniProfiles.isProfilePublic,
+        profileCompletionPct: alumniProfiles.profileCompletionPct,
+        isOpenToMentor: alumniProfiles.isOpenToMentor,
       })
       .from(alumniProfiles)
       .where(eq(alumniProfiles.id, parsed.data.mentorId))
       .limit(1);
     if (!mentor) {
       return NextResponse.json({ error: 'Mentor not found' }, { status: 404 });
+    }
+    if (!mentor.isProfilePublic || mentor.profileCompletionPct < 30 || !mentor.isOpenToMentor) {
+      return NextResponse.json(
+        { error: 'This member is not currently open to mentorship requests' },
+        { status: 403 }
+      );
+    }
+
+    const [duplicate] = await db
+      .select({ id: mentorships.id })
+      .from(mentorships)
+      .where(
+        and(
+          eq(mentorships.mentorId, mentor.id),
+          eq(mentorships.menteeId, me.id),
+          eq(mentorships.status, 'pending')
+        )
+      )
+      .limit(1);
+    if (duplicate) {
+      return NextResponse.json(
+        { error: 'You already have a pending mentorship request with this member' },
+        { status: 409 }
+      );
     }
 
     // 1. Insert structured mentorship row

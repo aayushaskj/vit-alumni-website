@@ -95,6 +95,10 @@ export async function GET() {
           fullName,
           campus: 'Vellore',
           profileImageUrl: clerkUser.imageUrl || null,
+          // Hidden until onboarding lifts completion to >=60 (see PATCH) or
+          // the member explicitly publishes — abandoned signups must not
+          // appear in the public directory.
+          isProfilePublic: false,
           profileCompletionPct: 0,
         })
         .returning();
@@ -109,13 +113,12 @@ export async function GET() {
       .update(alumniProfiles)
       .set({ lastActiveAt: new Date() })
       .where(eq(alumniProfiles.id, profile.id))
-      .catch(() => {});
+      .catch((err) => console.error('[profile/me] lastActiveAt update failed:', err));
 
     return NextResponse.json(profile);
   } catch (error) {
     console.error('GET /api/profile/me error:', error);
-    const msg = error instanceof Error ? error.message : 'Internal server error';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
 
@@ -155,10 +158,20 @@ export async function PATCH(request: Request) {
     const merged = { ...existing, ...parsed.data };
     const completion = calcCompletion(merged);
 
+    // Onboarding completion publishes the profile: crossing 60% for the
+    // first time without an explicit visibility choice flips it public.
+    // A later manual hide sends explicit isProfilePublic:false while
+    // completion is already >=60, so it is never overridden here.
+    const publishOnOnboardingComplete =
+      completion >= 60 &&
+      parsed.data.isProfilePublic === undefined &&
+      existing.profileCompletionPct < 60;
+
     const [updated] = await db
       .update(alumniProfiles)
       .set({
         ...parsed.data,
+        ...(publishOnOnboardingComplete ? { isProfilePublic: true } : {}),
         profileCompletionPct: completion,
         updatedAt: new Date(),
       })
@@ -168,7 +181,6 @@ export async function PATCH(request: Request) {
     return NextResponse.json(updated);
   } catch (error) {
     console.error('PATCH /api/profile/me error:', error);
-    const msg = error instanceof Error ? error.message : 'Internal server error';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

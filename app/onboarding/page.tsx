@@ -36,6 +36,7 @@ interface AlumniProfile {
   isSeekingMentor: boolean;
   isSeekingJobs: boolean;
   profileCompletionPct: number;
+  isProfilePublic?: boolean;
 }
 
 const CAMPUSES = ['Vellore', 'Chennai', 'Bhopal', 'AP', 'Bangalore', 'Mauritius'];
@@ -61,7 +62,12 @@ function OnboardingInner() {
   const { getToken } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const finalRedirect = searchParams.get('redirect_url') || '/profile';
+  // Only allow internal redirects (no protocol-relative //evil.com URLs).
+  const rawRedirect = searchParams.get('redirect_url');
+  const finalRedirect =
+    rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') && !rawRedirect.startsWith('/\\')
+      ? rawRedirect
+      : '/profile';
 
   const [step, setStep] = useState(1);
   const [profile, setProfile] = useState<AlumniProfile | null>(null);
@@ -163,7 +169,7 @@ function OnboardingInner() {
 
   const canAdvance = !stepErrors[step];
 
-  async function persistPartial(extra: Partial<AlumniProfile> = {}) {
+  async function persistPartial(extra: Record<string, unknown> = {}) {
     const token = await getToken();
     const yr = parseInt(batchYear, 10);
     const body: Record<string, unknown> = {
@@ -181,6 +187,7 @@ function OnboardingInner() {
       isSeekingMentor,
       isSeekingJobs,
       bio: bio.trim() || null,
+      isProfilePublic: false,
       ...extra,
     };
     if (!isNaN(yr) && yr >= 1984 && yr <= 2030) body.batchYear = yr;
@@ -218,7 +225,29 @@ function OnboardingInner() {
     setSaving(true);
     setError(null);
     try {
-      await persistPartial();
+      await persistPartial({ isProfilePublic: true });
+      router.replace(finalRedirect);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Save failed');
+      setSaving(false);
+    }
+  }
+
+  async function skip() {
+    // Skipping must not publish the profile — explicitly leave it private.
+    setSaving(true);
+    setError(null);
+    try {
+      const token = await getToken();
+      const res = await fetch('/api/profile/me', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ isProfilePublic: false }),
+      });
+      if (!res.ok) throw new Error(`Save failed (${res.status})`);
       router.replace(finalRedirect);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Save failed');
@@ -245,8 +274,9 @@ function OnboardingInner() {
             <span className="font-semibold text-sm sm:text-base">VIT Alumni Network</span>
           </Link>
           <button
-            onClick={() => router.replace(finalRedirect)}
-            className="text-xs text-neutral-500 hover:text-neutral-800"
+            onClick={skip}
+            disabled={saving}
+            className="text-xs text-neutral-500 hover:text-neutral-800 disabled:opacity-50"
           >
             Skip for now
           </button>

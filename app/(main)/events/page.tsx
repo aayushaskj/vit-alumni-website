@@ -36,6 +36,9 @@ interface Event {
   };
   rsvpCount: number;
   isPublished: boolean;
+  // Present when signed in and the API supports it: the viewer's own RSVP.
+  userRsvp?: string | { status: string } | null;
+  myRsvp?: string | null;
 }
 
 const PAGE_SIZE = 12;
@@ -76,6 +79,7 @@ export default function EventsPage() {
   const [createError, setCreateError] = useState<string | null>(null);
 
   const [rsvpLoading, setRsvpLoading] = useState<string | null>(null);
+  const [rsvpError, setRsvpError] = useState<string | null>(null);
   const [userRsvps, setUserRsvps] = useState<Record<string, string>>({});
 
   // Removed forced redirect — now browsable when logged out
@@ -92,8 +96,18 @@ export default function EventsPage() {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
         if (!res.ok) throw new Error(`Failed to load events (${res.status})`);
-        const data: Event[] = await res.json();
-        if (!cancelled) setEvents(data);
+        const data = await res.json();
+        const list: Event[] = Array.isArray(data) ? data : Array.isArray(data?.events) ? data.events : [];
+        if (!cancelled) {
+          setEvents(list);
+          // Hydrate the viewer's existing RSVPs when the API provides them.
+          const mine: Record<string, string> = {};
+          for (const ev of list) {
+            const status = ev.myRsvp || (typeof ev.userRsvp === 'string' ? ev.userRsvp : ev.userRsvp?.status);
+            if (status) mine[ev.id] = status;
+          }
+          setUserRsvps(mine);
+        }
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : 'Failed to load events');
       } finally {
@@ -114,7 +128,7 @@ export default function EventsPage() {
       );
     }
     if (typeFilter) list = list.filter((e) => e.eventType === typeFilter);
-    list.sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
+    list = [...list].sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
     return list;
   }, [events, search, typeFilter]);
 
@@ -152,7 +166,12 @@ export default function EventsPage() {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.error || `Failed to create event (${res.status})`);
       }
-      const newEvent: Event = await res.json();
+      const raw = await res.json();
+      const newEvent: Event = {
+        organizer: { name: null, photo: null },
+        rsvpCount: 0,
+        ...raw,
+      };
       setEvents((prev) => [newEvent, ...prev]);
       setShowCreateModal(false);
       setCreateFormData({
@@ -180,6 +199,7 @@ export default function EventsPage() {
       return;
     }
     setRsvpLoading(eventId);
+    setRsvpError(null);
     const previousStatus = userRsvps[eventId];
     try {
       const token = await getToken();
@@ -191,7 +211,10 @@ export default function EventsPage() {
         },
         body: JSON.stringify({ status }),
       });
-      if (!res.ok) throw new Error('RSVP failed');
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || `RSVP failed (${res.status}). Please try again.`);
+      }
       setUserRsvps((prev) => ({ ...prev, [eventId]: status }));
 
       // Optimistically adjust the rsvpCount on the event card so user sees feedback.
@@ -207,7 +230,7 @@ export default function EventsPage() {
         );
       }
     } catch (e) {
-      console.error(e);
+      setRsvpError(e instanceof Error ? e.message : 'RSVP failed. Please try again.');
     } finally {
       setRsvpLoading(null);
     }
@@ -242,15 +265,15 @@ export default function EventsPage() {
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur border border-white/15 text-xs font-medium mb-4">
                 <Calendar className="w-3.5 h-3.5 text-amber-300" />
-                Where VITians actually meet
+                Events hosted by VIT alumni
               </div>
               <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-tight mb-2 text-white">
                 Events & meetups
               </h1>
               <p className="text-base sm:text-lg text-white/75 max-w-2xl">
                 {events.length === 0
-                  ? 'No events scheduled yet. Be the first VITian to host one in your city.'
-                  : `${filtered.length} ${filtered.length === 1 ? 'event' : 'events'} coming up — RSVP and we'll send you a calendar reminder.`}
+                  ? 'No upcoming events are scheduled right now. Host one in your city or online.'
+                  : `${filtered.length} upcoming ${filtered.length === 1 ? 'event' : 'events'} listed — RSVP to let the host know you're coming.`}
               </p>
             </div>
             <button
@@ -313,13 +336,22 @@ export default function EventsPage() {
         </div>
       )}
 
+      {rsvpError && (
+        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm mb-6 flex items-center justify-between gap-3" role="alert">
+          <span>{rsvpError}</span>
+          <button onClick={() => setRsvpError(null)} className="text-red-500 hover:text-red-700" aria-label="Dismiss">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {!error && filtered.length === 0 && (
         <div className="bg-white rounded-xl border border-gray-200 p-10 text-center">
           <Calendar className="w-10 h-10 text-gray-400 mx-auto mb-3" />
           <h3 className="text-lg font-semibold text-gray-900 mb-1">No events found</h3>
           <p className="text-gray-600 text-sm max-w-md mx-auto mb-4">
             {events.length === 0
-              ? 'No events have been scheduled yet. Be the first to organize one!'
+              ? 'No upcoming events are scheduled right now. Be the first to organize one!'
               : 'Try a different search or filter.'}
           </p>
           <button
@@ -593,7 +625,7 @@ function EventCard({
           {event.isVirtual ? (
             <div className="flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5 flex-shrink-0 text-neutral-400" />
-              <span className="text-emerald-700 font-medium">Virtual · link sent on RSVP</span>
+              <span className="text-emerald-700 font-medium">Virtual event</span>
             </div>
           ) : event.city ? (
             <div className="flex items-center gap-1.5">
@@ -628,7 +660,7 @@ function EventCard({
           {rsvpLoading ? (
             <Loader2 className="w-4 h-4 animate-spin" />
           ) : userRsvp === 'going' ? (
-            <>✓ You're going</>
+            <>✓ You&apos;re going</>
           ) : isPast ? (
             'Event ended'
           ) : goingCapped ? (

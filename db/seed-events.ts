@@ -18,8 +18,18 @@
 // =====================================================================
 
 import 'dotenv/config';
+
+// HARD GUARD: these scripts insert fake sample data. Refuse to run unless
+// explicitly opted in for a non-production environment. The check runs
+// before the DB module is imported (dynamic import in main()).
+if (process.env.ALLOW_SEED !== 'true' || process.env.NODE_ENV === 'production') {
+  console.error(
+    'Refusing to seed: set ALLOW_SEED=true and ensure NODE_ENV is not "production" ' +
+      '(never run this against a production database).'
+  );
+  process.exit(1);
+}
 import { eq, ilike } from 'drizzle-orm';
-import { db } from './index';
 import { alumniProfiles, events } from './schema';
 
 interface SeedEvent {
@@ -146,6 +156,7 @@ function makeDescription(e: SeedEvent): string {
 }
 
 async function main() {
+  const { db } = await import('./index');
   let inserted = 0;
   let skipped = 0;
 

@@ -23,11 +23,46 @@ const Header = () => {
     { name: 'Jobs', href: '/jobs' },
     { name: 'Events', href: '/events' },
     { name: 'Mentorship', href: '/mentorship' },
+    ...(clerkUser ? [{ name: 'Referrals', href: '/referrals' }] : []),
+    { name: 'Alumni Map', href: '/alumni-map' },
     { name: 'Perks', href: '/offers' },
   ];
 
+  // Render the header shell immediately instead of returning null while
+  // Clerk loads — otherwise pages first paint with no header at all.
   if (!isLoaded) {
-    return null;
+    return (
+      <header className="shadow-sm sticky top-0 z-50" style={{ backgroundColor: '#0A2A5E' }}>
+        <div className="container-custom">
+          <div className="flex items-center justify-between h-16 md:h-20">
+            <Link href="/" className="flex items-center space-x-3">
+              <Logo />
+              <div className="hidden md:flex items-baseline gap-2">
+                <span className="text-xl font-bold text-white">VIT Alumni Association</span>
+                <span className="text-[11px] uppercase tracking-wider text-white/55 font-medium">(not official)</span>
+              </div>
+            </Link>
+            <nav className="hidden lg:flex items-center space-x-8">
+              {navigationItems.map((item) => (
+                <Link
+                  key={item.name}
+                  href={item.href}
+                  className="text-white hover:text-secondary-500 font-medium transition-colors duration-200"
+                >
+                  {item.name}
+                </Link>
+              ))}
+            </nav>
+            <Link
+              href="/login"
+              className="text-white hover:text-secondary-500 font-medium transition-colors duration-200"
+            >
+              Sign In
+            </Link>
+          </div>
+        </div>
+      </header>
+    );
   }
 
   return (
@@ -86,6 +121,14 @@ const Header = () => {
                         onClick={() => setIsProfileMenuOpen(false)}
                       >
                         My Profile
+                      </Link>
+                      <Link
+                        href="/referrals"
+                        className="block px-4 py-2 hover:bg-neutral-100 transition-colors duration-200"
+                        style={{ color: '#0A2A5E' }}
+                        onClick={() => setIsProfileMenuOpen(false)}
+                      >
+                        My Referrals
                       </Link>
                       <Link
                         href="/settings"
@@ -153,11 +196,37 @@ const Header = () => {
                     {item.name}
                   </Link>
                 ))}
+                {clerkUser && (
+                  <div className="px-4 pt-4 border-t border-primary-700 space-y-2">
+                    <Link
+                      href="/profile"
+                      className="block px-4 py-2 text-white hover:text-secondary-500 hover:bg-primary-700 rounded-md transition-colors duration-200"
+                      onClick={() => setIsMenuOpen(false)}
+                    >
+                      My Profile
+                    </Link>
+                    <Link
+                      href="/settings"
+                      className="block px-4 py-2 text-white hover:text-secondary-500 hover:bg-primary-700 rounded-md transition-colors duration-200"
+                      onClick={() => setIsMenuOpen(false)}
+                    >
+                      Settings
+                    </Link>
+                    <SignOutButton redirectUrl="/">
+                      <button
+                        className="block w-full text-left px-4 py-2 text-white hover:text-secondary-500 hover:bg-primary-700 rounded-md transition-colors duration-200"
+                        onClick={() => setIsMenuOpen(false)}
+                      >
+                        Sign Out
+                      </button>
+                    </SignOutButton>
+                  </div>
+                )}
                 {!clerkUser && (
                   <div className="px-4 pt-4 border-t border-primary-700 space-y-2">
                     <Link
                       href="/login"
-                      className="block w-full text-center btn btn-outline"
+                      className="block w-full text-center px-4 py-2 rounded-md font-semibold border-2 border-white text-white hover:bg-white/10 transition-colors duration-200"
                       onClick={() => setIsMenuOpen(false)}
                     >
                       Sign In

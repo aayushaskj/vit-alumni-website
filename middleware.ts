@@ -2,7 +2,7 @@ import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
 import { NextResponse } from 'next/server';
 
 // Pages that require sign-in (UI pages — API routes handle auth themselves).
-const isProtectedPage = createRouteMatcher(['/profile(.*)', '/onboarding(.*)', '/messages(.*)', '/settings(.*)']);
+const isProtectedPage = createRouteMatcher(['/profile(.*)', '/onboarding(.*)', '/messages(.*)', '/settings(.*)', '/referrals(.*)', '/connections(.*)']);
 
 export default clerkMiddleware(async (auth, req) => {
   if (isProtectedPage(req)) {

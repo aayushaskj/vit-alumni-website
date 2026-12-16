@@ -1,7 +1,6 @@
-// =====================================================================
-// GET /api/events/[id] — single event with organizer + rsvp count + my rsvp
-// Public. If signed in, also returns the caller's own RSVP status.
-// =====================================================================
+// GET /api/events/[id] — single event with organizer + rsvp count + my rsvp.
+// Unpublished events 404 for everyone except the organizer. meetingUrl is
+// only returned to the organizer or attendees RSVP'd going/maybe.
 
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
@@ -11,7 +10,12 @@ import { alumniProfiles, events, eventRsvps } from '@/db/schema';
 
 export const dynamic = 'force-dynamic';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
+  if (!UUID_RE.test(params.id)) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
   try {
     const [row] = await db
       .select({
@@ -31,8 +35,8 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
 
     if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-    // If signed in, look up caller's own RSVP for this event
     let myRsvp: string | null = null;
+    let isOrganizer = false;
     const { userId } = await auth();
     if (userId) {
       const [me] = await db
@@ -41,6 +45,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
         .where(eq(alumniProfiles.clerkUserId, userId))
         .limit(1);
       if (me) {
+        isOrganizer = me.id === row.event.organizerId;
         const [mine] = await db
           .select({ status: eventRsvps.status })
           .from(eventRsvps)
@@ -50,12 +55,17 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
       }
     }
 
-    // Strip seed token if present
-    const cleanedDescription = row.event.description?.replace(/\s*\[seed:[a-z0-9-]+\]\s*$/i, '').trim() || null;
+    if (!row.event.isPublished && !isOrganizer) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
+
+    const canSeeMeetingUrl = isOrganizer || myRsvp === 'going' || myRsvp === 'maybe';
+    const { meetingUrl, ...event } = row.event;
 
     return NextResponse.json({
-      ...row.event,
-      description: cleanedDescription,
+      ...event,
+      meetingUrl: canSeeMeetingUrl ? meetingUrl : null,
+      description: event.description?.replace(/\s*\[seed:[a-z0-9-]+\]\s*$/i, '').trim() || null,
       organizer: {
         name: row.organizerName,
         photo: row.organizerPhoto,
@@ -66,6 +76,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
       },
       rsvpCount: Number(row.rsvpCount) || 0,
       myRsvp,
+      isOrganizer,
     });
   } catch (err) {
     console.error('GET /api/events/[id] error:', err);

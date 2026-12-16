@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
-import { and, eq, gte, asc, ilike, sql } from 'drizzle-orm';
+import { and, eq, gte, asc, ilike, sql, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
 import { alumniProfiles, events, eventRsvps } from '@/db/schema';
@@ -22,8 +22,7 @@ const CreateEventSchema = z.object({
 });
 
 export async function GET(req: Request) {
-  // Public GET — no auth required for browsing
-
+  // Public GET — published events only, meetingUrl is never in the list.
   try {
     const { searchParams } = new URL(req.url);
     const city = searchParams.get('city')?.trim();
@@ -32,12 +31,26 @@ export async function GET(req: Request) {
 
     const conds = [eq(events.isPublished, true)];
     if (!includeAll) conds.push(gte(events.startsAt, new Date()));
-    if (city) conds.push(ilike(events.city, `%${city}%`));
+    if (city) conds.push(ilike(events.city, `%${city.replace(/[%_\\]/g, '\\$&')}%`));
     if (type) conds.push(eq(events.eventType, type));
 
     const rows = await db
       .select({
-        event: events,
+        id: events.id,
+        organizerId: events.organizerId,
+        title: events.title,
+        description: events.description,
+        coverImageUrl: events.coverImageUrl,
+        eventType: events.eventType,
+        city: events.city,
+        venue: events.venue,
+        isVirtual: events.isVirtual,
+        startsAt: events.startsAt,
+        endsAt: events.endsAt,
+        maxAttendees: events.maxAttendees,
+        isPublished: events.isPublished,
+        createdAt: events.createdAt,
+        updatedAt: events.updatedAt,
         organizerName: alumniProfiles.fullName,
         organizerPhoto: alumniProfiles.profileImageUrl,
         rsvpCount: sql<number>`(SELECT COUNT(*) FROM ${eventRsvps} WHERE ${eventRsvps.eventId} = ${events.id} AND ${eventRsvps.status} = 'going')`,
@@ -47,16 +60,43 @@ export async function GET(req: Request) {
       .where(and(...conds))
       .orderBy(asc(events.startsAt));
 
+    // Hydrate the caller's own RSVP status per event when signed in.
+    const myRsvps = new Map<string, string>();
+    const { userId } = await auth();
+    if (userId && rows.length > 0) {
+      const [me] = await db
+        .select({ id: alumniProfiles.id })
+        .from(alumniProfiles)
+        .where(eq(alumniProfiles.clerkUserId, userId))
+        .limit(1);
+      if (me) {
+        const mine = await db
+          .select({ eventId: eventRsvps.eventId, status: eventRsvps.status })
+          .from(eventRsvps)
+          .where(
+            and(
+              eq(eventRsvps.alumniId, me.id),
+              inArray(eventRsvps.eventId, rows.map((r) => r.id))
+            )
+          );
+        for (const m of mine) myRsvps.set(m.eventId, m.status);
+      }
+    }
+
     return NextResponse.json(
-      rows.map((r) => ({
-        ...r.event,
-        description: r.event.description?.replace(/\s*\[seed:[a-z0-9-]+\]\s*$/i, '').trim() || null,
-        organizer: { name: r.organizerName, photo: r.organizerPhoto },
-        rsvpCount: Number(r.rsvpCount) || 0,
-      }))
+      rows.map((r) => {
+        const { organizerName, organizerPhoto, ...event } = r;
+        return {
+          ...event,
+          description: event.description?.replace(/\s*\[seed:[a-z0-9-]+\]\s*$/i, '').trim() || null,
+          organizer: { name: organizerName, photo: organizerPhoto },
+          rsvpCount: Number(r.rsvpCount) || 0,
+          myRsvp: myRsvps.get(r.id) ?? null,
+        };
+      })
     );
   } catch (err) {
-    console.error(err);
+    console.error('GET /api/events error:', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
@@ -73,6 +113,16 @@ export async function POST(req: Request) {
         { error: 'Invalid input', details: parsed.error.flatten() },
         { status: 400 }
       );
+    }
+
+    if (new Date(parsed.data.startsAt).getTime() <= Date.now()) {
+      return NextResponse.json({ error: 'Event start time must be in the future' }, { status: 400 });
+    }
+    if (
+      parsed.data.endsAt &&
+      new Date(parsed.data.endsAt).getTime() <= new Date(parsed.data.startsAt).getTime()
+    ) {
+      return NextResponse.json({ error: 'Event end time must be after the start time' }, { status: 400 });
     }
 
     const [me] = await db

@@ -6,6 +6,7 @@ import PusherJS from 'pusher-js';
 import type { Channel } from 'pusher-js';
 
 let _pusher: PusherJS | null = null;
+let _warnedUnconfigured = false;
 
 export function getPusherClient(getToken: () => Promise<string | null>): PusherJS | null {
   if (_pusher) return _pusher;
@@ -13,7 +14,10 @@ export function getPusherClient(getToken: () => Promise<string | null>): PusherJ
   const key = process.env.NEXT_PUBLIC_PUSHER_KEY;
   const cluster = process.env.NEXT_PUBLIC_PUSHER_CLUSTER || 'ap2';
   if (!key) {
-    if (process.env.NODE_ENV !== 'production') console.log('[pusher-client] no key — disabled');
+    if (!_warnedUnconfigured) {
+      _warnedUnconfigured = true;
+      console.warn('[pusher-client] NEXT_PUBLIC_PUSHER_KEY is not configured — real-time updates are disabled');
+    }
     return null;
   }
 

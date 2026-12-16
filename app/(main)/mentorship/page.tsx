@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth, useUser } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
 import {
@@ -19,7 +19,6 @@ import {
 interface Alumni {
   id: string;
   fullName: string;
-  email: string;
   campus: string | null;
   batchYear: number | null;
   department: string | null;
@@ -35,7 +34,7 @@ interface Alumni {
   isOpenToMentor: boolean;
 }
 
-const PAGE_SIZE = 12;
+const PAGE_SIZE = 24;
 
 export default function MentorshipPage() {
   const { isLoaded, isSignedIn } = useUser();
@@ -44,7 +43,10 @@ export default function MentorshipPage() {
 
   const [view, setView] = useState<'browse' | 'settings'>('browse');
   const [mentors, setMentors] = useState<Alumni[]>([]);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -66,30 +68,54 @@ export default function MentorshipPage() {
   // Removed forced redirect — now browsable when logged out
 
   useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  useEffect(() => { setPage(1); }, [debouncedSearch]);
+
+  useEffect(() => {
     if (!isLoaded) return;
     let cancelled = false;
     (async () => {
       setLoading(true);
       setError(null);
       try {
-        // Public browse: send token if signed in, but don't gate the fetch on it
+        // Public browse: send token if signed in, but don't gate the fetch on it.
+        // Server-side pagination + search: mentor=1, limit/offset, real total.
         const token = isSignedIn ? await getToken() : null;
-        const res = await fetch('/api/alumni?limit=200', {
+        const params = new URLSearchParams({
+          mentor: '1',
+          limit: String(PAGE_SIZE),
+          offset: String((page - 1) * PAGE_SIZE),
+        });
+        if (debouncedSearch) params.set('search', debouncedSearch);
+        const res = await fetch(`/api/alumni?${params.toString()}`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
         if (!res.ok) throw new Error(`Failed to load mentors (${res.status})`);
-        const data: Alumni[] = await res.json();
-        if (!cancelled) {
-          setMentors(data.filter((a) => a.isOpenToMentor));
+        const data = await res.json();
+        if (cancelled) return;
+        // Contract: { alumni, total, limit, offset }. Tolerate legacy array.
+        if (Array.isArray(data)) {
+          const onlyMentors = data.filter((a: Alumni) => a.isOpenToMentor);
+          setMentors(onlyMentors);
+          setTotal(onlyMentors.length);
+        } else {
+          setMentors(Array.isArray(data.alumni) ? data.alumni : []);
+          setTotal(typeof data.total === 'number' ? data.total : (data.alumni?.length ?? 0));
         }
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : 'Failed to load mentors');
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          setHasLoaded(true);
+        }
       }
     })();
     return () => { cancelled = true; };
-  }, [isLoaded, isSignedIn, getToken]);
+  }, [isLoaded, isSignedIn, getToken, page, debouncedSearch]);
 
   useEffect(() => {
     if (!isLoaded || !isSignedIn || view !== 'settings') return;
@@ -114,21 +140,8 @@ export default function MentorshipPage() {
     return () => { cancelled = true; };
   }, [isLoaded, isSignedIn, getToken, view]);
 
-  const filtered = useMemo(() => {
-    let list = mentors;
-    if (search.trim()) {
-      const q = search.trim().toLowerCase();
-      list = list.filter((m) =>
-        [m.fullName, m.currentCompany, m.department, m.city, m.bio]
-          .filter(Boolean)
-          .some((v) => v!.toLowerCase().includes(q))
-      );
-    }
-    return list;
-  }, [mentors, search]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const pageItems = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pageItems = mentors;
 
   const [createdConvId, setCreatedConvId] = useState<string | null>(null);
 
@@ -208,7 +221,7 @@ export default function MentorshipPage() {
     }
   };
 
-  if (!isLoaded || loading || (view === 'settings' && userLoading)) {
+  if (!isLoaded || (loading && !hasLoaded && view === 'browse') || (view === 'settings' && userLoading)) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
@@ -249,7 +262,7 @@ export default function MentorshipPage() {
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-lg font-semibold text-gray-900 mb-1">Become a mentor</h2>
-                <p className="text-gray-600">Let other alumni know you're open to mentoring them</p>
+                <p className="text-gray-600">Let other alumni know you&apos;re open to mentoring them</p>
               </div>
               <button
                 onClick={handleToggleMentor}
@@ -284,9 +297,13 @@ export default function MentorshipPage() {
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-gray-900 mb-1">Find a mentor</h1>
         <p className="text-gray-600 mb-6">
-          {mentors.length === 0
-            ? 'No mentors available yet.'
-            : `Showing ${filtered.length} mentor${filtered.length === 1 ? '' : 's'} ready to help.`}
+          {total === 0
+            ? debouncedSearch
+              ? 'No mentors match your search.'
+              : 'No mentors available yet.'
+            : debouncedSearch
+              ? `${total} mentor${total === 1 ? '' : 's'} matching “${debouncedSearch}”.`
+              : `${total} mentor${total === 1 ? '' : 's'} open to mentoring${loading ? ' · updating…' : ''}.`}
         </p>
 
         <div className="flex gap-4">
@@ -312,7 +329,7 @@ export default function MentorshipPage() {
           <input
             type="search"
             value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+            onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by name, company, expertise, location…"
             className="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
@@ -325,14 +342,14 @@ export default function MentorshipPage() {
         </div>
       )}
 
-      {!error && filtered.length === 0 && (
+      {!error && !loading && total === 0 && (
         <div className="bg-white rounded-xl border border-gray-200 p-10 text-center">
           <Users className="w-10 h-10 text-gray-400 mx-auto mb-3" />
           <h3 className="text-lg font-semibold text-gray-900 mb-1">No mentors found</h3>
           <p className="text-gray-600 text-sm max-w-md mx-auto mb-4">
-            {mentors.length === 0
-              ? 'No alumni are currently offering mentorship. Check back soon!'
-              : 'Try a different search.'}
+            {debouncedSearch
+              ? 'Try a different search.'
+              : 'No alumni are currently offering mentorship. Check back soon!'}
           </p>
         </div>
       )}
@@ -351,7 +368,7 @@ export default function MentorshipPage() {
 
           {totalPages > 1 && (
             <div className="flex items-center justify-between">
-              <p className="text-sm text-gray-600">Page {page} of {totalPages}</p>
+              <p className="text-sm text-gray-600">Page {page} of {totalPages} · {total} mentor{total === 1 ? '' : 's'}</p>
               <div className="flex gap-2">
                 <button
                   onClick={() => setPage((p) => Math.max(1, p - 1))}

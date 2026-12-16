@@ -29,6 +29,8 @@ const Footer = () => {
               <li><Link href="/offers" className="text-neutral-200 hover:text-white transition-colors duration-200 font-medium">Perks</Link></li>
               <li><Link href="/events" className="text-neutral-200 hover:text-white transition-colors duration-200 font-medium">Events</Link></li>
               <li><Link href="/mentorship" className="text-neutral-200 hover:text-white transition-colors duration-200 font-medium">Mentorship</Link></li>
+              <li><Link href="/terms" className="text-neutral-200 hover:text-white transition-colors duration-200 font-medium">Terms of Service</Link></li>
+              <li><Link href="/privacy" className="text-neutral-200 hover:text-white transition-colors duration-200 font-medium">Privacy Policy</Link></li>
             </ul>
           </div>
 
@@ -52,11 +54,11 @@ const Footer = () => {
             Disclaimer
           </p>
           <p className="text-neutral-300 text-sm leading-relaxed max-w-3xl">
-            This is a student/alumni-designed website built with the simple intent of connecting
-            VITians. It has nothing to do with the official VITAA run by the college. That said,
-            we&apos;d love it if VITAA takes inspiration from this and builds a platform that helps
-            connect more VITians — they&apos;re better suited, trusted, funded, and positioned than us
-            to do so.
+            This is an independent, volunteer-run community built by VITians to connect
+            VITians. It is not affiliated with, endorsed by, or operated by VIT University
+            or the official VIT Alumni Association (VITAA). &ldquo;VIT&rdquo; and related names
+            are used only to identify the community this site serves; for official
+            information, please use the institute&apos;s own channels.
           </p>
         </div>
 
@@ -64,6 +66,10 @@ const Footer = () => {
           <p className="text-neutral-400 text-sm">
             &copy; {new Date().getFullYear()} VIT Alumni Association (not official). An independent community by VITians.
           </p>
+          <div className="flex gap-6">
+            <Link href="/terms" className="text-neutral-400 hover:text-white text-sm transition-colors duration-200">Terms</Link>
+            <Link href="/privacy" className="text-neutral-400 hover:text-white text-sm transition-colors duration-200">Privacy</Link>
+          </div>
         </div>
       </div>
     </footer>

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth, useUser } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import {
   Loader2,
   Search,
@@ -78,7 +79,7 @@ export default function JobsPage() {
     jobType: 'full-time' as const,
     salaryMin: '',
     salaryMax: '',
-    salaryCurrency: 'USD',
+    salaryCurrency: 'INR',
     description: '',
     applyUrl: '',
     requiredSkills: '',
@@ -100,8 +101,9 @@ export default function JobsPage() {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
         if (!res.ok) throw new Error(`Failed to load jobs (${res.status})`);
-        const data: Job[] = await res.json();
-        if (!cancelled) setJobs(data);
+        const data = await res.json();
+        const list: Job[] = Array.isArray(data) ? data : Array.isArray(data?.jobs) ? data.jobs : [];
+        if (!cancelled) setJobs(list);
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : 'Failed to load jobs');
       } finally {
@@ -144,6 +146,10 @@ export default function JobsPage() {
   const handleReferralSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedJob) return;
+    if (referralMessage.trim().length < 20) {
+      setReferralError('Tell them a little more — at least 20 characters.');
+      return;
+    }
     setReferralSubmitting(true);
     setReferralError(null);
     try {
@@ -160,17 +166,17 @@ export default function JobsPage() {
           company: selectedJob.company,
           positionTitle: selectedJob.title,
           message: referralMessage.trim(),
-          resumeUrl: referralResumeUrl.trim() || null,
+          ...(referralResumeUrl.trim() ? { resumeUrl: referralResumeUrl.trim() } : {}),
         }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
+        if (res.status === 409) {
+          throw new Error(err.error || 'You already have a pending referral request for this role.');
+        }
         throw new Error(err.error || `Request failed (${res.status})`);
       }
       setReferralSuccess(true);
-      setTimeout(() => {
-        setShowReferralModal(false);
-      }, 1500);
     } catch (e) {
       setReferralError(e instanceof Error ? e.message : 'Failed to submit referral request');
     } finally {
@@ -198,7 +204,7 @@ export default function JobsPage() {
           jobType: postFormData.jobType,
           salaryMin: parseIntOrNull(postFormData.salaryMin),
           salaryMax: parseIntOrNull(postFormData.salaryMax),
-          salaryCurrency: postFormData.salaryCurrency || 'USD',
+          salaryCurrency: postFormData.salaryCurrency || 'INR',
           description: postFormData.description.trim(),
           requiredSkills: postFormData.requiredSkills
             .split(',')
@@ -212,7 +218,12 @@ export default function JobsPage() {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.error || `Failed to post job (${res.status})`);
       }
-      const newJob: Job = await res.json();
+      const raw = await res.json();
+      const newJob: Job = {
+        posterName: null, posterPhoto: null, posterCompany: null, posterPosition: null,
+        companyLogoUrl: null, requiredSkills: [], acceptsReferrals: true,
+        ...raw,
+      };
       setJobs((prev) => [newJob, ...prev]);
       setShowPostModal(false);
       setPostFormData({
@@ -223,7 +234,7 @@ export default function JobsPage() {
         jobType: 'full-time',
         salaryMin: '',
         salaryMax: '',
-        salaryCurrency: 'USD',
+        salaryCurrency: 'INR',
         description: '',
         applyUrl: '',
         requiredSkills: '',
@@ -249,7 +260,7 @@ export default function JobsPage() {
         <div>
           <h1 className="text-3xl font-bold text-gray-900 mb-1">Jobs & Internships</h1>
           <p className="text-gray-600">
-            Real openings from top tech companies + roles posted by VIT alumni.
+            Openings aggregated from company job boards, plus roles posted by VIT alumni.
           </p>
         </div>
         <button
@@ -277,10 +288,10 @@ export default function JobsPage() {
         </h2>
         <p className="text-sm text-gray-600">
           {jobs.length === 0
-            ? 'No alumni-posted jobs yet. Be the first!'
+            ? 'No alumni-posted jobs right now. Be the first to post one.'
             : `${filtered.length} job${filtered.length === 1 ? '' : 's'} from fellow VITians${
                 jobs.length === filtered.length ? '' : ` (of ${jobs.length} total)`
-              } — request a referral with one click.`}
+              }, posted in the last 45 days.`}
         </p>
       </div>
 
@@ -320,7 +331,7 @@ export default function JobsPage() {
           <h3 className="text-lg font-semibold text-gray-900 mb-1">No jobs found</h3>
           <p className="text-gray-600 text-sm max-w-md mx-auto mb-4">
             {jobs.length === 0
-              ? 'No jobs have been posted yet. Be the first to share an opportunity!'
+              ? 'No alumni-posted jobs right now. Be the first to share an opportunity!'
               : 'Try a different search or filter.'}
           </p>
           <button
@@ -393,8 +404,25 @@ export default function JobsPage() {
             </p>
 
             {referralSuccess ? (
-              <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm text-center">
-                Referral request sent! Your contact will review and reach out soon.
+              <div className="space-y-4">
+                <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm">
+                  <strong>Request sent.</strong> Track its status under Referrals — you&apos;ll be notified when they respond.
+                </div>
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowReferralModal(false)}
+                    className="flex-1 px-4 py-2 rounded-lg border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  >
+                    Close
+                  </button>
+                  <Link
+                    href="/referrals"
+                    className="flex-1 inline-flex items-center justify-center px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium"
+                  >
+                    View my referrals
+                  </Link>
+                </div>
               </div>
             ) : (
               <form onSubmit={handleReferralSubmit} className="space-y-4">
@@ -539,7 +567,7 @@ export default function JobsPage() {
                   label="Currency"
                   value={postFormData.salaryCurrency}
                   onChange={(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setPostFormData({ ...postFormData, salaryCurrency: e.target.value })}
-                  placeholder="USD"
+                  placeholder="INR"
                 />
               </div>
 
@@ -636,9 +664,9 @@ function JobCard({
             <DollarSign className="w-4 h-4 flex-shrink-0" />
             <span>
               {job.salaryMin && job.salaryMax
-                ? `${job.salaryCurrency || 'USD'} ${job.salaryMin.toLocaleString()} - ${job.salaryMax.toLocaleString()}`
+                ? `${job.salaryCurrency || 'INR'} ${job.salaryMin.toLocaleString()} - ${job.salaryMax.toLocaleString()}`
                 : job.salaryMin
-                ? `${job.salaryCurrency || 'USD'} ${job.salaryMin.toLocaleString()}+`
+                ? `${job.salaryCurrency || 'INR'} ${job.salaryMin.toLocaleString()}+`
                 : 'Negotiable'}
             </span>
           </div>
