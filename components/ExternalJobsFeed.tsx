@@ -124,7 +124,7 @@ export default function ExternalJobsFeed() {
             Live openings — {total} jobs across India
           </h2>
           <p className="text-sm text-gray-600 mt-0.5">
-            Real-time listings from public boards of top tech companies.
+            Listings from public company job boards, refreshed hourly.
             Click <span className="font-medium">Apply</span> to go to the company&apos;s official application page.
           </p>
         </div>

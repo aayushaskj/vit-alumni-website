@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@clerk/nextjs';
 import {
   Search,
@@ -15,13 +16,13 @@ import {
   CheckCircle2,
   X,
   SlidersHorizontal,
+  Handshake,
 } from 'lucide-react';
 import { useAuthContext } from '@/components/AuthContext';
 
 interface Alumni {
   id: string;
   fullName: string;
-  email: string;
   campus: string | null;
   batchYear: number | null;
   department: string | null;
@@ -37,32 +38,82 @@ interface Alumni {
   isOpenToMentor: boolean;
   isOpenToReferrals: boolean;
   lastActiveAt: string | null;
-  skills: string[];
+  skills?: string[];
 }
 
-const PAGE_SIZE = 12;
+const PAGE_SIZE = 24;
 
-type SortKey = 'recent' | 'name';
+type FacetValue = string | number | { value?: string | number; label?: string; name?: string; count?: number };
+interface Facets {
+  campuses?: FacetValue[];
+  batches?: FacetValue[];
+  departments?: FacetValue[];
+  companies?: FacetValue[];
+  cities?: FacetValue[];
+}
+
+function facetOptions(values: FacetValue[] | undefined): string[] {
+  if (!values) return [];
+  const out = new Set<string>();
+  for (const v of values) {
+    const raw = typeof v === 'object' ? (v.value ?? v.label ?? v.name) : v;
+    if (raw !== undefined && raw !== null && String(raw).trim()) out.add(String(raw));
+  }
+  return Array.from(out);
+}
 
 export default function NetworkPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-[60vh] flex items-center justify-center">
+          <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#0A2A5E' }} />
+        </div>
+      }
+    >
+      <NetworkInner />
+    </Suspense>
+  );
+}
+
+function NetworkInner() {
   const { getToken, isSignedIn, isLoaded } = useAuth();
   const { user: me } = useAuthContext();
+  const router = useRouter();
+  const searchParams = useSearchParams();
 
   const [alumni, setAlumni] = useState<Alumni[]>([]);
+  const [total, setTotal] = useState(0);
+  const [facets, setFacets] = useState<Facets | null>(null);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [search, setSearch] = useState('');
   const [batchFilter, setBatchFilter] = useState('');
   const [campusFilter, setCampusFilter] = useState('');
-  const [cityFilter, setCityFilter] = useState('');
+  const [cityFilter, setCityFilter] = useState(() => searchParams.get('city') || '');
   const [companyFilter, setCompanyFilter] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('');
   const [openToMentor, setOpenToMentor] = useState(false);
   const [openToReferrals, setOpenToReferrals] = useState(false);
-  const [sortBy, setSortBy] = useState<SortKey>('recent');
   const [showFilters, setShowFilters] = useState(false);
   const [page, setPage] = useState(1);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  // Referral request modal
+  const [referralTarget, setReferralTarget] = useState<Alumni | null>(null);
+  const [referralCompany, setReferralCompany] = useState('');
+  const [referralPosition, setReferralPosition] = useState('');
+  const [referralMessage, setReferralMessage] = useState('');
+  const [referralSubmitting, setReferralSubmitting] = useState(false);
+  const [referralError, setReferralError] = useState<string | null>(null);
+  const [referralSuccess, setReferralSuccess] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -72,7 +123,19 @@ export default function NetworkPage() {
       setError(null);
       try {
         const token = isSignedIn ? await getToken() : null;
-        const res = await fetch('/api/alumni', {
+        const params = new URLSearchParams({
+          limit: String(PAGE_SIZE),
+          offset: String((page - 1) * PAGE_SIZE),
+        });
+        if (debouncedSearch) params.set('search', debouncedSearch);
+        if (batchFilter) params.set('batch', batchFilter);
+        if (departmentFilter) params.set('department', departmentFilter);
+        if (cityFilter) params.set('city', cityFilter);
+        if (companyFilter) params.set('company', companyFilter);
+        if (campusFilter) params.set('campus', campusFilter);
+        if (openToMentor) params.set('mentor', '1');
+        if (openToReferrals) params.set('referrer', '1');
+        const res = await fetch(`/api/alumni?${params.toString()}`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
         if (!res.ok) {
@@ -82,78 +145,121 @@ export default function NetworkPage() {
           }
           throw new Error(`API ${res.status}`);
         }
-        const data: Alumni[] = await res.json();
-        if (!cancelled) setAlumni(data);
+        const data = await res.json();
+        if (cancelled) return;
+        // Contract: { alumni, total, limit, offset, facets? }. Tolerate a
+        // legacy bare array so the page still renders if the API lags.
+        if (Array.isArray(data)) {
+          setAlumni(data);
+          setTotal(data.length);
+          setFacets(null);
+        } else {
+          setAlumni(Array.isArray(data.alumni) ? data.alumni : []);
+          setTotal(typeof data.total === 'number' ? data.total : (data.alumni?.length ?? 0));
+          setFacets(data.facets ?? null);
+        }
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : 'Failed to load alumni');
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          setHasLoaded(true);
+        }
       }
     })();
     return () => { cancelled = true; };
-  }, [isLoaded, isSignedIn, getToken]);
+  }, [isLoaded, isSignedIn, getToken, page, debouncedSearch, batchFilter, departmentFilter, cityFilter, companyFilter, campusFilter, openToMentor, openToReferrals]);
 
-  const filtered = useMemo(() => {
-    let list = alumni;
-    if (search.trim()) {
-      const q = search.trim().toLowerCase();
-      list = list.filter((a) =>
-        [a.fullName, a.currentCompany, a.currentPosition, a.department, a.city]
-          .filter(Boolean)
-          .some((v) => v!.toLowerCase().includes(q))
-      );
+  // Reset to first page whenever filters/search change
+  useEffect(() => { setPage(1); }, [debouncedSearch, batchFilter, campusFilter, cityFilter, companyFilter, departmentFilter, openToMentor, openToReferrals]);
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pageItems = alumni;
+
+  // Filter options: prefer server facets; fall back to values on the current
+  // page. Always include the active selection so the select never blanks.
+  const derive = (pick: (a: Alumni) => string | number | null, facetVals: FacetValue[] | undefined, selected: string) => {
+    const fromFacets = facetOptions(facetVals);
+    const set = new Set<string>(fromFacets);
+    if (fromFacets.length === 0) {
+      alumni.forEach((a) => { const v = pick(a); if (v) set.add(String(v)); });
     }
-    if (batchFilter) list = list.filter((a) => String(a.batchYear || '') === batchFilter);
-    if (campusFilter) list = list.filter((a) => a.campus === campusFilter);
-    if (cityFilter) list = list.filter((a) => (a.city || '').toLowerCase() === cityFilter.toLowerCase());
-    if (companyFilter) list = list.filter((a) => (a.currentCompany || '').toLowerCase() === companyFilter.toLowerCase());
-    if (departmentFilter) list = list.filter((a) => (a.department || '').toLowerCase() === departmentFilter.toLowerCase());
-    if (openToMentor) list = list.filter((a) => a.isOpenToMentor);
-    if (openToReferrals) list = list.filter((a) => a.isOpenToReferrals);
+    if (selected) set.add(selected);
+    return Array.from(set);
+  };
+  const batchOptions = useMemo(
+    () => derive((a) => a.batchYear, facets?.batches, batchFilter).map(Number).filter(Number.isFinite).sort((a, b) => b - a),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [alumni, facets, batchFilter]
+  );
+  const campusOptions = useMemo(() => derive((a) => a.campus, facets?.campuses, campusFilter).sort(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [alumni, facets, campusFilter]);
+  const cityOptions = useMemo(() => derive((a) => a.city, facets?.cities, cityFilter).sort(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [alumni, facets, cityFilter]);
+  const companyOptions = useMemo(() => derive((a) => a.currentCompany, facets?.companies, companyFilter).sort(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [alumni, facets, companyFilter]);
+  const departmentOptions = useMemo(() => derive((a) => a.department, facets?.departments, departmentFilter).sort(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [alumni, facets, departmentFilter]);
 
-    if (sortBy === 'name') {
-      list = [...list].sort((a, b) => a.fullName.localeCompare(b.fullName));
-    } else {
-      list = [...list].sort((a, b) => {
-        const aT = a.lastActiveAt ? new Date(a.lastActiveAt).getTime() : 0;
-        const bT = b.lastActiveAt ? new Date(b.lastActiveAt).getTime() : 0;
-        return bT - aT;
+  function openReferral(a: Alumni) {
+    if (!isSignedIn) {
+      router.push('/login?redirect_url=/network');
+      return;
+    }
+    setReferralTarget(a);
+    setReferralCompany(a.currentCompany || '');
+    setReferralPosition('');
+    setReferralMessage('');
+    setReferralError(null);
+    setReferralSuccess(false);
+  }
+
+  async function submitReferral(e: React.FormEvent) {
+    e.preventDefault();
+    if (!referralTarget) return;
+    if (!referralCompany.trim()) {
+      setReferralError('Please enter the company you want a referral for.');
+      return;
+    }
+    if (referralMessage.trim().length < 20) {
+      setReferralError('Tell them a little more — at least 20 characters.');
+      return;
+    }
+    setReferralSubmitting(true);
+    setReferralError(null);
+    try {
+      const token = await getToken();
+      const res = await fetch('/api/referrals', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          referrerId: referralTarget.id,
+          company: referralCompany.trim(),
+          ...(referralPosition.trim() ? { positionTitle: referralPosition.trim() } : {}),
+          message: referralMessage.trim(),
+        }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 409) {
+          throw new Error(data.error || 'You already have a pending referral request with this person.');
+        }
+        throw new Error(data.error || `Request failed (${res.status})`);
+      }
+      setReferralSuccess(true);
+    } catch (err) {
+      setReferralError(err instanceof Error ? err.message : 'Failed to send referral request');
+    } finally {
+      setReferralSubmitting(false);
     }
-    return list;
-  }, [alumni, search, batchFilter, campusFilter, cityFilter, companyFilter, departmentFilter, openToMentor, openToReferrals, sortBy]);
-
-  // Reset to first page whenever filters change
-  useEffect(() => { setPage(1); }, [search, batchFilter, campusFilter, cityFilter, companyFilter, departmentFilter, openToMentor, openToReferrals, sortBy]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const pageItems = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-
-  const batchOptions = useMemo(() => {
-    const years = new Set<number>();
-    alumni.forEach((a) => a.batchYear && years.add(a.batchYear));
-    return Array.from(years).sort((a, b) => b - a);
-  }, [alumni]);
-  const campusOptions = useMemo(() => {
-    const set = new Set<string>();
-    alumni.forEach((a) => a.campus && set.add(a.campus));
-    return Array.from(set).sort();
-  }, [alumni]);
-  const cityOptions = useMemo(() => {
-    const set = new Set<string>();
-    alumni.forEach((a) => a.city && set.add(a.city));
-    return Array.from(set).sort();
-  }, [alumni]);
-  const companyOptions = useMemo(() => {
-    const set = new Set<string>();
-    alumni.forEach((a) => a.currentCompany && set.add(a.currentCompany));
-    return Array.from(set).sort();
-  }, [alumni]);
-  const departmentOptions = useMemo(() => {
-    const set = new Set<string>();
-    alumni.forEach((a) => a.department && set.add(a.department));
-    return Array.from(set).sort();
-  }, [alumni]);
+  }
 
   // Derived: my-* chip values from signed-in user's profile
   const myBatch = me?.batchYear ? String(me.batchYear) : '';
@@ -162,7 +268,7 @@ export default function NetworkPage() {
   const myCampus = me?.campus || '';
 
   // active filter count for the "Filters" pill
-  const activeAdvancedCount = [campusFilter, companyFilter].filter(Boolean).length + (sortBy !== 'recent' ? 1 : 0);
+  const activeAdvancedCount = [campusFilter, companyFilter].filter(Boolean).length;
 
   function clearAll() {
     setSearch('');
@@ -173,13 +279,12 @@ export default function NetworkPage() {
     setDepartmentFilter('');
     setOpenToMentor(false);
     setOpenToReferrals(false);
-    setSortBy('recent');
   }
 
   const anyFilterActive =
     !!search || !!batchFilter || !!campusFilter || !!cityFilter || !!companyFilter || !!departmentFilter || openToMentor || openToReferrals;
 
-  if (!isLoaded || loading) {
+  if (!isLoaded || (loading && !hasLoaded)) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#0A2A5E' }} />
@@ -192,9 +297,11 @@ export default function NetworkPage() {
       <div className="mb-5 sm:mb-6">
         <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 mb-1">Alumni Directory</h1>
         <p className="text-sm sm:text-base text-neutral-600">
-          {alumni.length === 0
-            ? 'Be the first to fill out your profile and appear here.'
-            : `${filtered.length} of ${alumni.length} VITian${alumni.length === 1 ? '' : 's'}`}
+          {total === 0
+            ? anyFilterActive
+              ? 'No VITians match these filters.'
+              : 'Be the first to fill out your profile and appear here.'
+            : `Showing ${(page - 1) * PAGE_SIZE + 1}–${(page - 1) * PAGE_SIZE + pageItems.length} of ${total} VITian${total === 1 ? '' : 's'}${loading ? ' · updating…' : ''}`}
         </p>
       </div>
 
@@ -283,7 +390,7 @@ export default function NetworkPage() {
 
       {/* Advanced filter row — collapsible */}
       {showFilters && (
-        <div className="bg-white rounded-xl border border-neutral-200 p-3 sm:p-4 mb-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3">
+        <div className="bg-white rounded-xl border border-neutral-200 p-3 sm:p-4 mb-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3">
           <FilterSelect
             label="Batch"
             value={batchFilter}
@@ -314,16 +421,6 @@ export default function NetworkPage() {
             onChange={setCampusFilter}
             options={campusOptions.map((c) => ({ value: c, label: c }))}
           />
-          <FilterSelect
-            label="Sort by"
-            value={sortBy}
-            onChange={(v) => setSortBy((v || 'recent') as SortKey)}
-            options={[
-              { value: 'recent', label: 'Recently active' },
-              { value: 'name', label: 'Name (A–Z)' },
-            ]}
-            allowEmpty={false}
-          />
         </div>
       )}
 
@@ -333,14 +430,14 @@ export default function NetworkPage() {
         </div>
       )}
 
-      {!error && filtered.length === 0 && (
+      {!error && !loading && total === 0 && (
         <div className="bg-white rounded-xl border border-neutral-200 p-10 text-center">
           <Users className="w-10 h-10 text-neutral-400 mx-auto mb-3" />
           <h3 className="text-lg font-semibold text-neutral-900 mb-1">No alumni match these filters</h3>
           <p className="text-neutral-600 text-sm max-w-md mx-auto mb-4">
-            {alumni.length === 0
-              ? 'No one has completed their profile yet. Be the first!'
-              : 'Try removing a filter or broaden your search.'}
+            {anyFilterActive
+              ? 'Try removing a filter or broaden your search.'
+              : 'No one has completed their profile yet. Be the first!'}
           </p>
           {anyFilterActive ? (
             <button
@@ -365,13 +462,13 @@ export default function NetworkPage() {
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
             {pageItems.map((a) => (
-              <AlumniCard key={a.id} a={a} signedIn={!!isSignedIn} />
+              <AlumniCard key={a.id} a={a} signedIn={!!isSignedIn} onReferral={() => openReferral(a)} />
             ))}
           </div>
 
           {totalPages > 1 && (
             <div className="flex items-center justify-between mt-8">
-              <p className="text-sm text-neutral-600">Page {page} of {totalPages}</p>
+              <p className="text-sm text-neutral-600">Page {page} of {totalPages} · {total} VITian{total === 1 ? '' : 's'}</p>
               <div className="flex gap-2">
                 <button
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
@@ -408,6 +505,112 @@ export default function NetworkPage() {
           </Link>
         </div>
       )}
+      {referralTarget && (
+        <div
+          className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
+          onClick={(e) => { if (e.target === e.currentTarget) setReferralTarget(null); }}
+        >
+          <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold text-neutral-900">Request a referral</h2>
+              <button onClick={() => setReferralTarget(null)} className="text-neutral-400 hover:text-neutral-600" aria-label="Close">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-sm text-neutral-600 mb-4">
+              Asking <strong>{referralTarget.fullName}</strong>
+              {referralTarget.currentCompany ? <> at <strong>{referralTarget.currentCompany}</strong></> : null} to refer you.
+            </p>
+            {referralSuccess ? (
+              <div className="space-y-4">
+                <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-lg text-sm">
+                  <strong>Request sent.</strong> You can track its status under Referrals.
+                </div>
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setReferralTarget(null)}
+                    className="flex-1 px-4 py-2 rounded-lg border border-neutral-300 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
+                  >
+                    Close
+                  </button>
+                  <Link
+                    href="/referrals"
+                    className="flex-1 inline-flex items-center justify-center px-4 py-2 rounded-lg text-sm font-semibold text-white hover:opacity-90"
+                    style={{ backgroundColor: '#0A2A5E' }}
+                  >
+                    View my referrals
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={submitReferral} className="space-y-4">
+                {referralError && (
+                  <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm" role="alert">
+                    {referralError}
+                  </div>
+                )}
+                <label className="block">
+                  <span className="text-sm font-medium text-neutral-700 mb-1 block">Company *</span>
+                  <input
+                    value={referralCompany}
+                    onChange={(e) => setReferralCompany(e.target.value)}
+                    required
+                    maxLength={120}
+                    className="w-full px-3 py-2 rounded-lg border border-neutral-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#0A2A5E] focus:border-transparent bg-white"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-sm font-medium text-neutral-700 mb-1 block">Role / position (optional)</span>
+                  <input
+                    value={referralPosition}
+                    onChange={(e) => setReferralPosition(e.target.value)}
+                    placeholder="e.g. Software Engineer"
+                    maxLength={160}
+                    className="w-full px-3 py-2 rounded-lg border border-neutral-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#0A2A5E] focus:border-transparent bg-white"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-sm font-medium text-neutral-700 mb-1 block">Message *</span>
+                  <textarea
+                    value={referralMessage}
+                    onChange={(e) => setReferralMessage(e.target.value)}
+                    placeholder="Tell them why you're interested and a bit about yourself…"
+                    required
+                    minLength={20}
+                    maxLength={2000}
+                    rows={5}
+                    className="w-full px-3 py-2 rounded-lg border border-neutral-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#0A2A5E] focus:border-transparent bg-white"
+                  />
+                  <div className="flex justify-between mt-1 text-[11px] text-neutral-400">
+                    <span>{referralMessage.trim().length < 20 ? `${20 - referralMessage.trim().length} more characters` : 'Looking good'}</span>
+                    <span>{referralMessage.length}/2000</span>
+                  </div>
+                </label>
+                <div className="flex gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setReferralTarget(null)}
+                    className="flex-1 px-4 py-2 rounded-lg border border-neutral-300 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={referralSubmitting}
+                    className="flex-1 inline-flex items-center justify-center gap-2 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:opacity-90"
+                    style={{ backgroundColor: '#0A2A5E' }}
+                  >
+                    {referralSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+                    {referralSubmitting ? 'Sending…' : 'Send request'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
@@ -482,7 +685,7 @@ function recentlyActive(lastActiveAt: string | null) {
   return Date.now() - t < 1000 * 60 * 60 * 24 * 14; // 14 days
 }
 
-function AlumniCard({ a, signedIn }: { a: Alumni; signedIn: boolean }) {
+function AlumniCard({ a, signedIn, onReferral }: { a: Alumni; signedIn: boolean; onReferral: () => void }) {
   const initials = (a.fullName || 'U')
     .split(' ')
     .map((p) => p[0])
@@ -547,7 +750,7 @@ function AlumniCard({ a, signedIn }: { a: Alumni; signedIn: boolean }) {
         </div>
       )}
 
-      <div className="flex items-center gap-2 pt-3 border-t border-neutral-100">
+      <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-neutral-100">
         {a.linkedinUrl && (
           <a
             href={a.linkedinUrl}
@@ -558,6 +761,14 @@ function AlumniCard({ a, signedIn }: { a: Alumni; signedIn: boolean }) {
           >
             <Linkedin className="w-4 h-4" />
           </a>
+        )}
+        {a.isOpenToReferrals && (
+          <button
+            onClick={onReferral}
+            className="ml-auto inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100"
+          >
+            <Handshake className="w-3.5 h-3.5" /> Request referral
+          </button>
         )}
         {signedIn ? (
           <Link

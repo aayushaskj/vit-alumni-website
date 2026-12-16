@@ -24,7 +24,10 @@ function LoginPageInner() {
   const { isSignedIn, isLoaded } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectUrl = searchParams.get('redirect_url') || '/profile';
+  const rawRedirect = searchParams.get('redirect_url') || '/profile';
+  // Internal paths only — never bounce signed-in users to an external URL.
+  const redirectUrl =
+    rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/profile';
   // After auth, route through onboarding — it auto-skips for completed profiles.
   const postAuthUrl = `/onboarding?redirect_url=${encodeURIComponent(redirectUrl)}`;
 
@@ -74,7 +77,7 @@ function LoginPageInner() {
               <span className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
                 <Sparkles className="w-4 h-4" />
               </span>
-              Mentor juniors, or get matched with a senior
+              Mentor juniors, or find a senior to learn from
             </li>
           </ul>
         </div>

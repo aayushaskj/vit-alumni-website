@@ -11,7 +11,8 @@
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "db:seed-alumni": "tsx db/seed-alumni.ts",
-    "db:seed-events": "tsx db/seed-events.ts"
+    "db:seed-events": "tsx db/seed-events.ts",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.0.0",
@@ -22,6 +23,7 @@
     "framer-motion": "^11.1.13",
     "lucide-react": "^0.344.0",
     "next": "^14.2.18",
+    "pusher": "^5.2.0",
     "pusher-js": "^8.4.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -38,7 +40,6 @@
     "eslint": "^8.57.1",
     "eslint-config-next": "^14.2.18",
     "postcss": "^8.4.35",
-    "pusher": "^5.2.0",
     "tailwindcss": "^3.4.1",
     "tsx": "^4.19.2",
     "typescript": "^5.5.3"

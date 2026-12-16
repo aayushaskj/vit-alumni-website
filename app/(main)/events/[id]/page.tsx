@@ -331,14 +331,14 @@ export default function EventDetailPage() {
                 {event.myRsvp === 'going' ? (
                   <div className="space-y-2">
                     <div className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold text-sm">
-                      <CheckCircle2 className="w-4 h-4" /> You're going
+                      <CheckCircle2 className="w-4 h-4" /> You&apos;re going
                     </div>
                     <button
                       onClick={() => rsvp('not_going')}
                       disabled={rsvpBusy}
                       className="w-full text-xs text-neutral-500 hover:text-neutral-700 py-2"
                     >
-                      Can't make it anymore?
+                      Can&apos;t make it anymore?
                     </button>
                   </div>
                 ) : (

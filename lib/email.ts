@@ -34,9 +34,11 @@ interface SendArgs {
 export async function sendEmail({ to, subject, html, text, tag }: SendArgs): Promise<void> {
   const r = client();
   if (!r) {
-    if (process.env.NODE_ENV !== 'production') {
-      console.log(`[email:${tag || 'untagged'}] would send to=${to} subject="${subject}"`);
-    }
+    // Loud in every environment: a missing RESEND_API_KEY in production must
+    // never look like successful delivery. (Recipient omitted from logs.)
+    console.error(
+      `[email:${tag || 'untagged'}] RESEND_API_KEY is not configured — email NOT sent (subject="${subject}")`
+    );
     return;
   }
 
@@ -340,6 +342,44 @@ export function newMessageEmail(p: {
       `,
       cta: { label: 'Open conversation', url: `${APP_URL}/messages?c=${p.conversationId}` },
       footerNote: `Want fewer of these emails? Update your notification preferences in your profile.`,
+    }),
+  });
+}
+
+export function referralResponseEmail(p: {
+  to: string;
+  requesterName: string;
+  referrerName: string;
+  company: string;
+  positionTitle?: string | null;
+  status: 'accepted' | 'declined';
+  responseMessage?: string | null;
+}) {
+  const role = p.positionTitle ? `${p.positionTitle} at ${p.company}` : p.company;
+  const accepted = p.status === 'accepted';
+  const subject = accepted
+    ? `${p.referrerName} accepted your referral request at ${p.company}`
+    : `${p.referrerName} responded to your referral request at ${p.company}`;
+  return sendEmail({
+    tag: 'referral_response',
+    to: p.to,
+    subject,
+    html: layout({
+      title: accepted ? 'Referral request accepted' : 'Referral request declined',
+      preheader: `${p.referrerName} ${p.status} your referral request for ${role}.`,
+      body: `
+        <p style="margin:0 0 12px;">Hey ${escape(p.requesterName.split(' ')[0])},</p>
+        <p style="margin:0 0 12px;"><strong>${escape(p.referrerName)}</strong> ${accepted ? 'accepted' : 'declined'} your referral request for <strong>${escape(role)}</strong>.</p>
+        ${p.responseMessage ? `
+        <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;background:#f7f8fb;border-radius:10px;border:1px solid #eef0f4;margin:0 0 16px;">
+          <tr><td style="padding:14px 16px;font-size:14px;color:#334155;line-height:1.6;">
+            <strong style="color:#0A2A5E;">Their note</strong><br/>
+            ${escape(p.responseMessage).replace(/\n/g, '<br/>')}
+          </td></tr>
+        </table>` : ''}
+        <p style="margin:0;color:#64748b;font-size:13px;">${accepted ? 'Keep an eye on your inbox — the next step is usually an introduction or a resume request.' : 'No hard feelings: other VITians at this company may be open to referring. Browse the directory for more options.'}</p>
+      `,
+      cta: { label: 'View my referrals', url: `${APP_URL}/referrals` },
     }),
   });
 }

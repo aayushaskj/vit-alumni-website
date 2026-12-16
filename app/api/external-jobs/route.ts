@@ -81,13 +81,21 @@ interface LeverJob {
   createdAt?: number;
 }
 
-async function fetchGreenhouse(slug: string): Promise<NormalizedJob[]> {
+interface BoardResult {
+  jobs: NormalizedJob[];
+  ok: boolean;
+}
+
+async function fetchGreenhouse(slug: string): Promise<BoardResult> {
   try {
     const res = await fetch(`https://boards-api.greenhouse.io/v1/boards/${slug}/jobs`, {
       headers: { 'User-Agent': 'vit-alumni-network' },
       next: { revalidate: 3600 },
     });
-    if (!res.ok) return [];
+    if (!res.ok) {
+      console.error(`[external-jobs] greenhouse board "${slug}" failed: HTTP ${res.status}`);
+      return { jobs: [], ok: false };
+    }
     const data = (await res.json()) as { jobs?: GreenhouseJob[] };
     const jobs = data.jobs || [];
 
@@ -109,19 +117,23 @@ async function fetchGreenhouse(slug: string): Promise<NormalizedJob[]> {
         department: j.departments?.[0]?.name || null,
       });
     }
-    return out;
-  } catch {
-    return [];
+    return { jobs: out, ok: true };
+  } catch (err) {
+    console.error(`[external-jobs] greenhouse board "${slug}" failed:`, err);
+    return { jobs: [], ok: false };
   }
 }
 
-async function fetchLever(slug: string): Promise<NormalizedJob[]> {
+async function fetchLever(slug: string): Promise<BoardResult> {
   try {
     const res = await fetch(`https://api.lever.co/v0/postings/${slug}?mode=json`, {
       headers: { 'User-Agent': 'vit-alumni-network' },
       next: { revalidate: 3600 },
     });
-    if (!res.ok) return [];
+    if (!res.ok) {
+      console.error(`[external-jobs] lever board "${slug}" failed: HTTP ${res.status}`);
+      return { jobs: [], ok: false };
+    }
     const data = (await res.json()) as LeverJob[];
 
     const out: NormalizedJob[] = [];
@@ -142,9 +154,10 @@ async function fetchLever(slug: string): Promise<NormalizedJob[]> {
         department: j.categories?.team || null,
       });
     }
-    return out;
-  } catch {
-    return [];
+    return { jobs: out, ok: true };
+  } catch (err) {
+    console.error(`[external-jobs] lever board "${slug}" failed:`, err);
+    return { jobs: [], ok: false };
   }
 }
 
@@ -171,26 +184,55 @@ function prettifyCompanyName(slug: string): string {
   return map[slug] || slug.charAt(0).toUpperCase() + slug.slice(1);
 }
 
+const MAX_AGE_MS = 45 * 24 * 60 * 60 * 1000;
+
+function dedupeKey(j: NormalizedJob): string {
+  const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  return `${norm(j.company)}|${norm(j.title)}|${norm(j.location)}`;
+}
+
 export async function GET() {
-  // Run all fetches in parallel
   const [greenhouseAll, leverAll] = await Promise.all([
     Promise.all(GREENHOUSE_COMPANIES.map(fetchGreenhouse)),
     Promise.all(LEVER_COMPANIES.map(fetchLever)),
   ]);
+  const boards = [...greenhouseAll, ...leverAll];
+  const boardsOk = boards.filter((b) => b.ok).length;
 
-  const all: NormalizedJob[] = [];
-  greenhouseAll.forEach((arr) => all.push(...arr));
-  leverAll.forEach((arr) => all.push(...arr));
+  // Total upstream failure must look like an error, not an empty board.
+  if (boardsOk === 0) {
+    console.error('[external-jobs] all job boards failed');
+    return NextResponse.json(
+      { error: 'Live openings are temporarily unavailable — please try again shortly.' },
+      { status: 502, headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
 
-  // Sort: most recent first
-  all.sort((a, b) => {
+  const cutoff = Date.now() - MAX_AGE_MS;
+  const fresh = boards
+    .flatMap((b) => b.jobs)
+    .filter((j) => {
+      if (!j.postedAt) return true; // no date available — keep
+      const t = new Date(j.postedAt).getTime();
+      return !Number.isFinite(t) || t >= cutoff;
+    });
+
+  // Sort newest first, then dedupe on normalized company+title+location so
+  // the freshest copy of a duplicated listing wins.
+  fresh.sort((a, b) => {
     if (!a.postedAt && !b.postedAt) return 0;
     if (!a.postedAt) return 1;
     if (!b.postedAt) return -1;
     return b.postedAt.localeCompare(a.postedAt);
   });
+  const seen = new Set<string>();
+  const all = fresh.filter((j) => {
+    const key = dedupeKey(j);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 
-  // Group by city for the UI
   const byCity: Record<string, NormalizedJob[]> = {};
   for (const c of TARGET_CITIES) byCity[c.id] = [];
   for (const j of all) {
@@ -203,10 +245,13 @@ export async function GET() {
       jobs: all,
       byCity,
       counts: Object.fromEntries(Object.entries(byCity).map(([k, v]) => [k, v.length])),
+      total: all.length,
       sources: {
         greenhouse: GREENHOUSE_COMPANIES,
         lever: LEVER_COMPANIES,
       },
+      boardsOk,
+      boardsFailed: boards.length - boardsOk,
       fetchedAt: new Date().toISOString(),
     },
     {

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
-import { eq, desc, sql } from 'drizzle-orm';
+import { and, eq, desc, sql, gte } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
 import { alumniProfiles, posts, postLikes } from '@/db/schema';
@@ -35,32 +35,52 @@ export async function GET(req: Request) {
 
     const rows = await db
       .select({
-        post: posts,
+        id: posts.id,
+        authorId: posts.authorId,
+        content: posts.content,
+        imageUrl: posts.imageUrl,
+        linkUrl: posts.linkUrl,
+        category: posts.category,
+        isPinned: posts.isPinned,
+        likeCount: posts.likeCount,
+        commentCount: posts.commentCount,
+        createdAt: posts.createdAt,
+        updatedAt: posts.updatedAt,
         authorName: alumniProfiles.fullName,
         authorPhoto: alumniProfiles.profileImageUrl,
         authorCompany: alumniProfiles.currentCompany,
         authorPosition: alumniProfiles.currentPosition,
+        authorBatch: alumniProfiles.batchYear,
         isLikedByMe: me
           ? sql<boolean>`EXISTS (SELECT 1 FROM ${postLikes} WHERE ${postLikes.postId} = ${posts.id} AND ${postLikes.alumniId} = ${me.id})`
           : sql<boolean>`false`,
       })
       .from(posts)
-      .leftJoin(alumniProfiles, eq(posts.authorId, alumniProfiles.id))
+      .innerJoin(alumniProfiles, eq(posts.authorId, alumniProfiles.id))
+      // Public feed: only posts whose author has a public, >=30%-complete profile.
+      .where(
+        and(eq(alumniProfiles.isProfilePublic, true), gte(alumniProfiles.profileCompletionPct, 30))
+      )
       .orderBy(desc(posts.isPinned), desc(posts.createdAt))
       .limit(limit)
       .offset(offset);
 
     return NextResponse.json(
-      rows.map((r) => ({
-        ...r.post,
-        author: {
-          name: r.authorName,
-          photo: r.authorPhoto,
-          company: r.authorCompany,
-          position: r.authorPosition,
-        },
-        isLikedByMe: !!r.isLikedByMe,
-      }))
+      rows.map((r) => {
+        const { authorName, authorPhoto, authorCompany, authorPosition, authorBatch, ...post } = r;
+        return {
+          ...post,
+          author: {
+            id: r.authorId,
+            name: authorName,
+            photo: authorPhoto,
+            company: authorCompany,
+            position: authorPosition,
+            batch: authorBatch,
+          },
+          isLikedByMe: !!r.isLikedByMe,
+        };
+      })
     );
   } catch (err) {
     console.error(err);

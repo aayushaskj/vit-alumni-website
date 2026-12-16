@@ -11,9 +11,6 @@ import {
   Calendar,
   MessageSquare,
   CheckCircle2,
-  Quote,
-  MapPin,
-  GraduationCap,
 } from 'lucide-react';
 
 interface HomeStats {
@@ -22,10 +19,12 @@ interface HomeStats {
   upcomingEvents: number;
 }
 
-const FALLBACK_STATS: HomeStats = { openToRefer: 0, openToMentor: 0, upcomingEvents: 0 };
-
 const Home: React.FC = () => {
-  const [stats, setStats] = useState<HomeStats>(FALLBACK_STATS);
+  // null until a fetch succeeds — the stats panel is only shown with real,
+  // non-zero counts. On error/empty it stays hidden (no placeholder dashes).
+  const [stats, setStats] = useState<HomeStats | null>(null);
+  const [liveJobs, setLiveJobs] = useState<number | null>(null);
+  const [referrerCompanies, setReferrerCompanies] = useState<string[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -34,11 +33,56 @@ const Home: React.FC = () => {
         const res = await fetch('/api/home/stats');
         if (!res.ok) return;
         const data = await res.json();
-        if (!cancelled) setStats(data);
-      } catch {/* silent — fallback is fine */}
+        const parsed: HomeStats = {
+          openToRefer: Number(data?.openToRefer) || 0,
+          openToMentor: Number(data?.openToMentor) || 0,
+          upcomingEvents: Number(data?.upcomingEvents) || 0,
+        };
+        if (!cancelled) setStats(parsed);
+      } catch { /* panel stays hidden */ }
+    })();
+    (async () => {
+      try {
+        const res = await fetch('/api/external-jobs');
+        if (!res.ok) return;
+        const data = await res.json();
+        const total =
+          typeof data?.total === 'number'
+            ? data.total
+            : Array.isArray(data?.jobs)
+              ? data.jobs.length
+              : null;
+        if (!cancelled && total !== null && total > 0) setLiveJobs(total);
+      } catch { /* generic copy without a number */ }
+    })();
+    (async () => {
+      try {
+        const res = await fetch('/api/alumni?referrer=1&limit=100');
+        if (!res.ok) return;
+        const data = await res.json();
+        const alumni = Array.isArray(data) ? data : data?.alumni;
+        if (!Array.isArray(alumni)) return;
+        const counts = new Map<string, number>();
+        for (const a of alumni) {
+          // Client-side guard in case the referrer filter is not applied:
+          // only count members who actually opted in to referrals.
+          if (a?.isOpenToReferrals === false) continue;
+          const company = typeof a?.currentCompany === 'string' ? a.currentCompany.trim() : '';
+          if (company) counts.set(company, (counts.get(company) || 0) + 1);
+        }
+        const companies = [...counts.entries()]
+          .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+          .slice(0, 10)
+          .map(([name]) => name);
+        if (!cancelled) setReferrerCompanies(companies);
+      } catch { /* strip stays hidden */ }
     })();
     return () => { cancelled = true; };
   }, []);
+
+  const showStats =
+    stats !== null &&
+    (stats.openToRefer > 0 || stats.openToMentor > 0 || stats.upcomingEvents > 0);
 
   return (
     <>
@@ -65,7 +109,7 @@ const Home: React.FC = () => {
         <div className="container-custom relative z-10 py-20 sm:py-24 lg:py-28">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             <motion.div
-              className="lg:col-span-7"
+              className={showStats ? 'lg:col-span-7' : 'lg:col-span-12 max-w-3xl'}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6 }}
@@ -79,8 +123,9 @@ const Home: React.FC = () => {
                 <span className="block text-amber-300">help each other.</span>
               </h1>
               <p className="text-base sm:text-lg lg:text-xl text-white/80 max-w-xl mb-9 leading-relaxed">
-                Real referrals. Senior mentors who reply. City meetups that happen.
-                Find a VITian at the company you want to join — and reach out warm.
+                Referrals from fellow VITians, mentors who&apos;ve been there, and
+                meetups in your city. Find a VITian at the company you want to
+                join — and reach out warm.
               </p>
               <div className="flex flex-wrap gap-3">
                 <Link
@@ -116,7 +161,8 @@ const Home: React.FC = () => {
               </div>
             </motion.div>
 
-            {/* Stats panel — abstract, not personal */}
+            {/* Stats panel — only rendered with real, non-zero counts */}
+            {showStats && stats && (
             <motion.div
               className="lg:col-span-5"
               initial={{ opacity: 0, y: 30 }}
@@ -128,21 +174,27 @@ const Home: React.FC = () => {
                   What VITians are doing here
                 </p>
                 <div className="space-y-4">
-                  <StatRow
-                    icon={Briefcase}
-                    label="Alumni open to refer at top companies"
-                    value={stats.openToRefer}
-                  />
-                  <StatRow
-                    icon={Users}
-                    label="Senior alumni open to mentor"
-                    value={stats.openToMentor}
-                  />
-                  <StatRow
-                    icon={Calendar}
-                    label="Upcoming city meetups & webinars"
-                    value={stats.upcomingEvents}
-                  />
+                  {stats.openToRefer > 0 && (
+                    <StatRow
+                      icon={Briefcase}
+                      label="Alumni open to refer"
+                      value={stats.openToRefer}
+                    />
+                  )}
+                  {stats.openToMentor > 0 && (
+                    <StatRow
+                      icon={Users}
+                      label="Alumni open to mentor"
+                      value={stats.openToMentor}
+                    />
+                  )}
+                  {stats.upcomingEvents > 0 && (
+                    <StatRow
+                      icon={Calendar}
+                      label="Upcoming meetups & webinars"
+                      value={stats.upcomingEvents}
+                    />
+                  )}
                 </div>
                 <Link
                   href="/network"
@@ -154,6 +206,7 @@ const Home: React.FC = () => {
                 </Link>
               </div>
             </motion.div>
+            )}
           </div>
         </div>
       </section>
@@ -161,16 +214,14 @@ const Home: React.FC = () => {
       {/* ============================================================ */}
       {/* COMPANIES STRIP                                               */}
       {/* ============================================================ */}
+      {referrerCompanies.length >= 3 && (
       <section className="bg-white border-y border-neutral-100">
         <div className="container-custom py-10 sm:py-12">
           <p className="text-center text-xs sm:text-sm font-medium uppercase tracking-wider text-neutral-500 mb-6">
-            VITians work at — and refer for — places like
+            Members open to refer at
           </p>
           <div className="flex flex-wrap items-center justify-center gap-x-8 sm:gap-x-12 gap-y-4">
-            {[
-              'Google', 'Microsoft', 'Amazon', 'Stripe', 'Razorpay',
-              'Flipkart', 'Zomato', 'Swiggy', 'Goldman Sachs', 'Meta',
-            ].map((c) => (
+            {referrerCompanies.map((c) => (
               <span
                 key={c}
                 className="text-base sm:text-lg font-bold tracking-tight text-neutral-400 hover:text-neutral-700 transition-colors"
@@ -181,6 +232,7 @@ const Home: React.FC = () => {
           </div>
         </div>
       </section>
+      )}
 
       {/* ============================================================ */}
       {/* WHAT YOU GET                                                  */}
@@ -202,24 +254,34 @@ const Home: React.FC = () => {
               tag="01"
               title="Get a warm referral"
               description="Find a VIT alumnus at your dream company, ping them with one click, and skip the cold-application graveyard."
-              bullets={['282+ live openings aggregated', 'Filter by company, role, batch']}
+              bullets={[
+                liveJobs
+                  ? `${liveJobs.toLocaleString()} live openings from top companies, updated hourly`
+                  : 'Live openings from top companies, updated hourly',
+                'Filter by company, role, batch',
+              ]}
               cta={{ label: 'Browse jobs', href: '/jobs' }}
             />
             <FeatureCard
               icon={Users}
               tag="02"
               title="Talk to a senior who's been there"
-              description="Mentors from Google, Stripe, McKinsey, and more — VITians who genuinely reply because they remember being you."
-              bullets={['Quick chat or long-term mentorship', 'Topic-matched, not random']}
+              description="VITians further along in their careers who have opted in to mentor. Browse real member profiles and ask for a chat."
+              bullets={['Quick chat or long-term mentorship', 'Browse by company, batch and city']}
               cta={{ label: 'Find a mentor', href: '/mentorship' }}
               accent
             />
             <FeatureCard
               icon={Calendar}
               tag="03"
-              title="Show up at city meetups"
-              description="Bangalore, Hyderabad, Mumbai, Pune — VITians meet up, swap notes, and get jobs done. Find your city or host one."
-              bullets={['IRL events + virtual fireside chats', 'Open to all batches']}
+              title="Meet VITians in your city"
+              description="See upcoming events near you, or host a small meetup for VITians in your city and invite the network."
+              bullets={[
+                stats && stats.upcomingEvents > 0
+                  ? `${stats.upcomingEvents.toLocaleString()} upcoming meetup${stats.upcomingEvents === 1 ? '' : 's'} & webinar${stats.upcomingEvents === 1 ? '' : 's'} listed`
+                  : 'IRL events + virtual sessions, as members schedule them',
+                'Open to all batches',
+              ]}
               cta={{ label: 'See events', href: '/events' }}
             />
           </div>
@@ -237,32 +299,43 @@ const Home: React.FC = () => {
                 Why this exists
               </p>
               <h2 className="text-3xl sm:text-4xl font-bold text-neutral-900 tracking-tight leading-tight mb-5">
-                The strongest network most VITians don't realize they have.
+                The strongest network most VITians don&apos;t realize they have.
               </h2>
               <p className="text-base sm:text-lg text-neutral-600 leading-relaxed mb-6">
-                100,000+ alumni, top companies in every domain, and almost zero infrastructure
-                connecting us. Most LinkedIn cold-DMs go nowhere. WhatsApp groups go silent.
-                The college portal feels like 2009.
+                A large alumni network across VIT campuses, working in every
+                domain — yet finding the right person still relies on cold
+                LinkedIn DMs and scattered WhatsApp groups that go silent.
               </p>
               <p className="text-base sm:text-lg text-neutral-600 leading-relaxed">
-                We built this so when you need a referral at <em>that</em> company, a senior in <em>that</em> role,
-                or just want to grab chai with a fellow VITian in your city — it takes you ten seconds, not ten months.
+                We built this so that when you need a referral at <em>that</em> company, a senior in <em>that</em> role,
+                or just want to grab chai with a fellow VITian in your city,
+                you can find them in one place. We&apos;re early, and every
+                count on this page comes live from the member directory.
               </p>
             </div>
 
-            <div className="space-y-4">
-              <Testimonial
-                quote="Got referred to my first PM role by a 2014 batch VITian I'd never met. Two emails, one call. They remembered Vellore."
-                name="Ankit Mehta"
-                role="Product Manager · Razorpay"
-                campus="VIT Vellore '20"
-              />
-              <Testimonial
-                quote="As a senior, mentoring juniors is the best 30 minutes I spend each week. The platform actually gets the matching right."
-                name="Nikhil Gupta"
-                role="Engineering Lead · Microsoft"
-                campus="VIT Chennai '13"
-              />
+            <div className="bg-neutral-50 border border-neutral-200 rounded-2xl p-6 sm:p-7">
+              <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500 mb-5">
+                What you can do here
+              </p>
+              <ul className="space-y-4">
+                {[
+                  { label: 'Browse the member directory', desc: 'Search VITians by company, city, batch and campus.', href: '/network' },
+                  { label: 'See live job openings', desc: liveJobs ? `${liveJobs.toLocaleString()} openings from top companies, updated hourly.` : 'Live openings from top companies, updated hourly.', href: '/jobs' },
+                  { label: 'Ask a mentor', desc: 'Members who opted in to mentor, listed with their real profiles.', href: '/mentorship' },
+                  { label: 'Find or host an event', desc: 'Upcoming meetups and webinars, as members schedule them.', href: '/events' },
+                ].map((item) => (
+                  <li key={item.href}>
+                    <Link href={item.href} className="group flex items-start gap-3">
+                      <CheckCircle2 className="w-5 h-5 mt-0.5 flex-shrink-0 text-emerald-500" />
+                      <span>
+                        <span className="block font-semibold text-neutral-900 group-hover:underline">{item.label}</span>
+                        <span className="block text-sm text-neutral-600">{item.desc}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </div>
@@ -278,7 +351,7 @@ const Home: React.FC = () => {
               How it works
             </p>
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 tracking-tight">
-              Five minutes today. Real value tomorrow.
+              Set up once. Reach out when you need to.
             </h2>
           </div>
 
@@ -286,7 +359,7 @@ const Home: React.FC = () => {
             <Step
               n="1"
               title="Sign up with Google or LinkedIn"
-              desc="No long forms. We pre-fill what we can; you finish a 4-step profile in two minutes."
+              desc="No long forms. We pre-fill what we can; you add your batch, campus, company and city."
             />
             <Step
               n="2"
@@ -296,7 +369,7 @@ const Home: React.FC = () => {
             <Step
               n="3"
               title="Reach out warm"
-              desc="Request a referral, a mentor, or just message someone directly. They get an email — most reply within days."
+              desc="Request a referral, a mentor, or just message someone directly. They get a notification and an email; replying is up to them."
             />
           </div>
         </div>
@@ -316,7 +389,7 @@ const Home: React.FC = () => {
               Your next opportunity is probably a VITian away.
             </h2>
             <p className="text-base sm:text-lg lg:text-xl text-white/75 mb-9 leading-relaxed">
-              Join free in under a minute. Find your batchmates, request your first referral, or mentor someone — your call.
+              Join free. Find your batchmates, request a referral, or offer to mentor someone — your call.
             </p>
             <div className="flex flex-wrap justify-center gap-3">
               <Link
@@ -332,7 +405,7 @@ const Home: React.FC = () => {
                 className="inline-flex items-center gap-2 px-7 py-3.5 rounded-lg font-semibold text-base text-white border border-white/25 hover:bg-white/10 transition"
               >
                 <MessageSquare className="w-4 h-4" />
-                See who's here first
+                See who&apos;s here first
               </Link>
             </div>
           </div>
@@ -363,7 +436,7 @@ function StatRow({
       <div className="flex-1 min-w-0">
         <div className="flex items-baseline gap-2">
           <span className="text-2xl font-bold text-neutral-900 tabular-nums leading-none">
-            {value > 0 ? value.toLocaleString() : '—'}
+            {value.toLocaleString()}
           </span>
         </div>
         <div className="text-xs text-neutral-600 leading-tight mt-0.5">{label}</div>
@@ -436,52 +509,6 @@ function FeatureCard({
         {cta.label}
         <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
       </Link>
-    </motion.div>
-  );
-}
-
-function Testimonial({
-  quote,
-  name,
-  role,
-  campus,
-}: {
-  quote: string;
-  name: string;
-  role: string;
-  campus: string;
-}) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      transition={{ duration: 0.5 }}
-      className="bg-neutral-50 border border-neutral-200 rounded-2xl p-6 sm:p-7"
-    >
-      <Quote className="w-6 h-6 text-amber-500 mb-3" />
-      <p className="text-base sm:text-lg text-neutral-800 leading-relaxed mb-5">
-        “{quote}”
-      </p>
-      <div className="flex items-center gap-3 pt-4 border-t border-neutral-200">
-        <div
-          className="w-10 h-10 rounded-full flex items-center justify-center text-white text-xs font-semibold flex-shrink-0"
-          style={{ backgroundColor: '#0A2A5E' }}
-        >
-          {name.split(' ').map((p) => p[0]).slice(0, 2).join('')}
-        </div>
-        <div className="min-w-0">
-          <div className="font-semibold text-neutral-900 text-sm">{name}</div>
-          <div className="text-xs text-neutral-500 flex flex-wrap gap-x-2">
-            <span>{role}</span>
-            <span className="text-neutral-300">·</span>
-            <span className="inline-flex items-center gap-1">
-              <GraduationCap className="w-3 h-3" />
-              {campus}
-            </span>
-          </div>
-        </div>
-      </div>
     </motion.div>
   );
 }

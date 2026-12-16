@@ -6,9 +6,27 @@ import './globals.css';
 
 const GA_ID = 'G-Y315G8JWCH';
 
+const SITE_TITLE = 'VIT Alumni Association (not official)';
+const SITE_DESCRIPTION =
+  'An independent, volunteer-run community for VIT alumni across campuses: find fellow VITians, request referrals, connect with mentors, and join city meetups. Not affiliated with or endorsed by VIT University or VITAA.';
+
 export const metadata: Metadata = {
-  title: 'VIT Alumni Association',
-  description: 'Connecting over 100,000 VITians across the globe for networking, mentorship, and exclusive opportunities',
+  metadataBase: new URL('https://vitalumni.com'),
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  openGraph: {
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: 'https://vitalumni.com',
+    siteName: 'VIT Alumni (not official)',
+    type: 'website',
+    locale: 'en_IN',
+  },
+  twitter: {
+    card: 'summary',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
 };
 
 export default function RootLayout({

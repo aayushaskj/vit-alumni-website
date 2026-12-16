@@ -87,7 +87,7 @@ export async function POST(req: Request) {
   } catch (err) {
     console.error('POST /api/profile/avatar error:', err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Upload failed' },
+      { error: 'Upload failed' },
       { status: 500 }
     );
   }

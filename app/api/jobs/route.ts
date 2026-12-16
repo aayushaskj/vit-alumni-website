@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
-import { and, eq, ilike, gt, desc, sql } from 'drizzle-orm';
+import { and, eq, ilike, gt, desc, sql, or, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
 import { alumniProfiles, jobs } from '@/db/schema';
@@ -36,7 +36,13 @@ export async function GET(req: Request) {
     const limit = Math.min(Number(searchParams.get('limit')) || 50, 200);
     const offset = Number(searchParams.get('offset')) || 0;
 
-    const conds = [eq(jobs.isActive, true)];
+    // Freshness: hide listings older than 45 days or past their expiry.
+    const cutoff = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000);
+    const conds = [
+      eq(jobs.isActive, true),
+      gt(jobs.createdAt, cutoff),
+      or(isNull(jobs.expiresAt), gt(jobs.expiresAt, new Date()))!,
+    ];
     if (company) conds.push(ilike(jobs.company, `%${company}%`));
     if (jobType) conds.push(eq(jobs.jobType, jobType));
     if (search) {
@@ -61,6 +67,7 @@ export async function GET(req: Request) {
         requiredSkills: jobs.requiredSkills,
         applyUrl: jobs.applyUrl,
         acceptsReferrals: jobs.acceptsReferrals,
+        expiresAt: jobs.expiresAt,
         createdAt: jobs.createdAt,
         postedBy: jobs.postedBy,
         posterName: alumniProfiles.fullName,
@@ -114,6 +121,7 @@ export async function POST(req: Request) {
       .values({
         postedBy: me.id,
         ...parsed.data,
+        expiresAt: new Date(Date.now() + 45 * 24 * 60 * 60 * 1000),
       })
       .returning();
 
